@@ -13,9 +13,13 @@ async function getString(id) {
 }
 
 async function setString(id, value) {
-	return new Promise((resolve) => {
+	return new Promise((resolve, reject) => {
 		chrome.storage.sync.set({ [id]: value }, function() {
-			resolve();
+			if (chrome.runtime.lastError) {
+				reject(new Error(chrome.runtime.lastError.message));
+			} else {
+				resolve();
+			}
 		});
 	});
 }
@@ -26,13 +30,22 @@ function updateCount() {
 	g("exclude-count").textContent = count + " trang";
 }
 
-function showMessage(msg) {
+function showMessage(msg, isError) {
 	const msgBox = g("message");
 	msgBox.style.display = "block";
 	msgBox.textContent = msg;
+	if (isError) {
+		msgBox.style.color = "#b91c1c";
+		msgBox.style.background = "#fef2f2";
+		msgBox.style.borderColor = "#fecaca";
+	} else {
+		msgBox.style.color = "#047857";
+		msgBox.style.background = "#ecfdf5";
+		msgBox.style.borderColor = "#a7f3d0";
+	}
 	setTimeout(function() {
 		msgBox.style.display = "none";
-	}, 1500);
+	}, 2000);
 }
 
 document.addEventListener("DOMContentLoaded", async function() {
@@ -46,16 +59,20 @@ document.addEventListener("DOMContentLoaded", async function() {
 
 	g("save").addEventListener("click", async function() {
 		var data = g("excludes").value;
-		await setString(excludeKey, data);
-		updateCount();
-		showMessage("Đã lưu thành công.");
+		try {
+			await setString(excludeKey, data);
+			updateCount();
+			showMessage("Đã lưu thành công.");
+		} catch (err) {
+			showMessage("Lưu thất bại: " + err.message, true);
+		}
 	});
 
 	g("addCurrent").addEventListener("click", function() {
 		chrome.tabs.query({ active: true }, function(tabs) {
 			var candidate = tabs.find(t => t.url && t.url.startsWith("http"));
 			if (!candidate) {
-				showMessage("Không tìm thấy trang web đang mở.");
+				showMessage("Không tìm thấy trang web đang mở.", true);
 				return;
 			}
 			var domain = new URL(candidate.url).hostname;
@@ -68,6 +85,8 @@ document.addEventListener("DOMContentLoaded", async function() {
 			setString(excludeKey, excludeField.value).then(() => {
 				updateCount();
 				showMessage("Đã thêm " + domain);
+			}).catch((err) => {
+				showMessage("Lưu thất bại: " + err.message, true);
 			});
 		});
 	});

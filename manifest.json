@@ -1,6 +1,6 @@
 {
   "name": "STV RealtimeChineseTranslate",
-  "version": "1.8.0",
+  "version": "2.1.0",
   "manifest_version": 3,
   "description": "Extension Dịch tự động trang web tiếng Trung sang tiếng Việt (hỗ trợ cả Truyện STV và Văn bản thường)",
   "homepage_url": "https://sangtacviet.com/",
@@ -12,7 +12,6 @@
   "permissions": [
     "storage",
     "contextMenus",
-    "desktopCapture",
     "clipboardWrite",
     "scripting",
     "activeTab"

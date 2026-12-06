@@ -4,7 +4,6 @@
  */
 
 // Constants and Configuration
-const SANGTACVIET_BASE_URL = "https://sangtacviet.com/truyen/";
 const ADDNAME_WINDOW_PATH = "/src/browser_action/addname_window.html";
 
 const CONTEXT_MENU_IDS = {
@@ -15,86 +14,91 @@ const CONTEXT_MENU_IDS = {
 
 const SUPPORTED_NOVEL_SITES = {
     "uukanshu": [
-        "uukanshu.com\\/b\\/(\\d+)\\/(\\d+)?(.html)?",
-        "sj.uukanshu.com\\/\\/?book(?:_amp)?.aspx\\?id=(\\d+)",
-        "sj.uukanshu.com\\/\\/?read.aspx\\?tid=(\\d+)&sid=(\\d+)"
+        "uukanshu\\.com\\/b\\/(\\d+)\\/(\\d+)?(\\.html)?",
+        "sj\\.uukanshu\\.com\\/\\/?book(?:_amp)?\\.aspx\\?id=(\\d+)",
+        "sj\\.uukanshu\\.com\\/\\/?read\\.aspx\\?tid=(\\d+)&sid=(\\d+)"
     ],
-    "69shu": ["69shu.com\\/(?:txt\\/)?(\\d+)\\/?(?:(\\d+))?"],
-    "69shuorg": ["69shu.org\\/book[_\\/](\\d+)\\/(\\d+)?"],
-    "shu008": ["--shu008.com\\/(?:book|\\d+)\\/(\\d+)\\/(\\d+)?"],
-    "xinyushuwu": ["xinyushuwu.com\\/\\d+\\/(\\d+)\\/(\\d+)?"],
-    "xiaoqiangwx": ["xiaoqiangwx.org\\/(?:\\d+|book)\\/(\\d+)\\/?(?:(\\d+))?(.html)?"],
-    "cuiweijux": ["cuiweijux.com\\/files\\/article\\/html\\/\\d+\\/(\\d+)\\/(\\d+)?(.html)?"],
-    "aikanshu": ["aikanshu8.com\\/book\\/(\\d+)\\.html"],
-    "kygnew": ["kygnew.com\\/\\d+\\/(\\d+)\\/(\\d+)?(.html)?"],
-    "aikanshuba": ["aikanshuba.net\\/(?:\\d+|book)\\/(\\d+)\\/(\\d+)?(.html)?"],
-    "biquge": ["biquge.com.cn\\/book\\/(\\d+)\\/(\\d+)?(.html)?"],
-    "trxs": ["trxs.cc\\/tongren\\/(\\d+)\\/?(?:(\\d+))?(.html)?"],
-    "ikshu8": ["ikshu8.com\\/book\\/(\\d+)\\/?(?:(\\d+))?(.html)?"],
-    "shulinw": ["shulinw.com\\/(?:shu\\/|yuedu\\/|book\\/|\\d+\\/|modules\\/article\\/articleinfo.php\\?id=)(\\d+)(?:\\/)?([\\d]*)(\.html)?"],
-    "wuxia1": ["wuxia1.com\\/(?:shu\\/|yuedu\\/|book\\/|\\d+\\/|modules\\/article\\/articleinfo.php\\?id=)(\\d+)(?:\\/)?([\\d]*)(\.html)?"],
-    "shu05": ["shu05\\.com\\/\\d+[\\_\\/](\\d+)\\/([\\d]*)(\.html)?"],
-    "kuhu168": ["kuhu168.com\\/\\d+[\\_\\/](\\d+)\\/([\\d]*)(\.html)?"],
-    "2kxs": ["2kxs.org\\/\\d+[\\_\\/](\\d+)\\/([\\d]*)(\.html)?"],
-    "yikanxiaoshuo": ["yikanxiaoshuo.com\\/\\d+[\\_\\/](\\d+)\\/([\\d]*)(\.html)?"],
-    "8zwdu": ["8zwdu.com\\/\\d+[\\_\\/](\\d+)\\/([\\d]*)(\.html)?"],
-    "kanmaoxian": ["kanmaoxian.com\\/(?:book|\\d+)\\/(\\d+)\\/?([\\d]*)(\.html)?"],
-    "kayegenet": ["kayege.net\\/(?:book|\\d+)[\\_\\/](\\d+)\\/?([\\d]*)(\.html)?"],
-    "4gxsw": ["4gxsw.com\\/(?:book|html\\/\\d+)\\/(\\d+)\\/?([\\d]*)(\.html)?"],
-    "qinqinxsw": ["qinqinxsw.com\\/(?:book|\\d+)[\\_\\/](\\d+)\\/?([\\d]*)(\.html)?"],
-    "read8": ["read8.net\\/(?:dushu)\\/(\\d+)\\/([\\d]*)(\.html)?"],
-    "ciweimao": ["ciweimao.com\\/book\\/(\\d+)"],
-    "wkkshu": ["wkkshu.com\\/(?:xs\\/\\d+\\/|\\d+_)(\\d+)\\/([\\d]*)(\.html)?"],
-    "168kanshu": ["168kanshu.com\\/(?:xs\\/\\d+\\/|\\d+_)(\\d+)\\/([\\d]*)(\.html)?"],
-    "wanbentxt": ["wanbentxt.com\\/(\\d+)\\/([\\d_]*)(\.html)?"],
-    "38kanshu": ["mijiashe.com\\/(\\d+)\\/([\\d_]*)(\.html)?"],
-    "duanqingsi": ["duanqingsi.com\\/(\\d+)\\/([\\d_]*)(\.html)?"],
-    "faloo": [".faloo.com\\/[pfboklithtm]+\\/(\\d+)(?:\\.html|\\/(\\d+).html)?"],
-    "qiuxiaoshuo": ["qiuxiaoshuo.com\\/(?:book|read)[\\/\\-](\\d+)[\\/\\-]?([\\d]*)"],
-    "dibaqu123": ["dibaqu123.com\\/\\d+\\/(\\d+)\\/?([\\d]*)(\.html)?"],
-    "jiacuan": ["jiacuan.com\\/\\d+\\/(\\d+)\\/?([\\d]*)(\.html)?"],
-    "shubaow": ["shubaow.net\\/\\d+_(\\d+)\\/([\\d]*)(\.html)?"],
-    "biqugeinfo": ["biquge.info\\/\\d+_(\\d+)\\/([\\d]*)(\.html)?"],
-    "shumilou": ["shumilou.net\\/\\d+\\/(\\d+)\\/([\\d]*)(\.html)?"],
-    "xbiquge": ["xbiquge.cc\\/book\\/(\\d+)\\/([\\d]*)(\.html)?"],
-    "paoshu8": ["paoshu8.com\\/\\d+_(\\d+)\\/([\\d]*)(\.html)?"],
-    "duokan8": ["duokan8.com\\/\\d+_(\\d+)\\/([\\d]*)(\.html)?"],
-    "biqugecom": ["biquge.com\\/\\d+_(\\d+)\\/([\\d]*)(\.html)?"],
-    "hetushu": ["hetushu.com\\/book\\/(\\d+)\\/([\\d]*)(\.html)?"],
-    "nofff": ["nofff.com\\/(\\d+)\\/([\\d]*)\\/?\?"],
-    "uuxs": ["uuxs.tw\\/ls\\/\\d+_(\\d+)\\/([\\d]*)(\.html)?"],
-    "ranwenla": ["ranwen.la\\/files\\/article\\/\\d+\\/(\\d+)\\/([\\d]*)(\.html)?"],
-    "66wx": ["66wx.com\\/(\\d+)_\\d+\\/read([\\d]*)(\.html)?"],
-    "biqugexs": ["biqugexs.com\\/\\d+_(\\d+)\\/([\\d]*)(\.html)?"],
-    "230book": ["230book.com\\/book\\/(\\d+)\\/([\\d]*)(\.html)?"],
-    "shumiloutw": ["shumilou.cotw\\/book_(\\d+)\\/([\\d]*)(\.html)?"],
-    "biqubu": ["biqubu.com\\/book_(\\d+)\\/([\\d]*)(\.html)?"],
-    "521danmei": ["521danmei.org\\/read\\/(\\d+)\\/([\\d]*)\\/?\?"],
-    "bxwxorg": ["bxwxorg.com\\/read\\/(\\d+)\\/([\\d]*)(\.html)?"],
-    "qidian": ["qidian.com\\/(?:book|info)\\/(\\d+)"],
-    "zwdu": ["zwdu.com\\/book\\/(\\d+)\\/([\\d]*)(\.html)?"],
-    "xingeweb": ["xingeweb.com\\/ddxs\\/169164\\/([\\d]*)(\.html)?"],
+    "69shu": ["69shu\\.com\\/(?:txt\\/)?(\\d+)\\/?(?:(\\d+))?"],
+    "69shuorg": ["69shu\\.org\\/book[_\\/](\\d+)\\/(\\d+)?"],
+    "shu008": ["shu008\\.com\\/(?:book|\\d+)\\/(\\d+)\\/(\\d+)?"],
+    "xinyushuwu": ["xinyushuwu\\.com\\/\\d+\\/(\\d+)\\/(\\d+)?"],
+    "xiaoqiangwx": ["xiaoqiangwx\\.org\\/(?:\\d+|book)\\/(\\d+)\\/?(?:(\\d+))?(\\.html)?"],
+    "cuiweijux": ["cuiweijux\\.com\\/files\\/article\\/html\\/\\d+\\/(\\d+)\\/(\\d+)?(\\.html)?"],
+    "aikanshu": ["aikanshu8\\.com\\/book\\/(\\d+)\\.html"],
+    "kygnew": ["kygnew\\.com\\/\\d+\\/(\\d+)\\/(\\d+)?(\\.html)?"],
+    "aikanshuba": ["aikanshuba\\.net\\/(?:\\d+|book)\\/(\\d+)\\/(\\d+)?(\\.html)?"],
+    "biquge": ["biquge\\.com\\.cn\\/book\\/(\\d+)\\/(\\d+)?(\\.html)?"],
+    "trxs": ["trxs\\.cc\\/tongren\\/(\\d+)\\/?(?:(\\d+))?(\\.html)?"],
+    "ikshu8": ["ikshu8\\.com\\/book\\/(\\d+)\\/?(?:(\\d+))?(\\.html)?"],
+    "shulinw": ["shulinw\\.com\\/(?:shu\\/|yuedu\\/|book\\/|\\d+\\/|modules\\/article\\/articleinfo\\.php\\?id=)(\\d+)(?:\\/)?([\\d]*)(\\.html)?"],
+    "wuxia1": ["wuxia1\\.com\\/(?:shu\\/|yuedu\\/|book\\/|\\d+\\/|modules\\/article\\/articleinfo\\.php\\?id=)(\\d+)(?:\\/)?([\\d]*)(\\.html)?"],
+    "shu05": ["shu05\\.com\\/\\d+[\\_\\/](\\d+)\\/([\\d]*)(\\.html)?"],
+    "kuhu168": ["kuhu168\\.com\\/\\d+[\\_\\/](\\d+)\\/([\\d]*)(\\.html)?"],
+    "2kxs": ["2kxs\\.org\\/\\d+[\\_\\/](\\d+)\\/([\\d]*)(\\.html)?"],
+    "yikanxiaoshuo": ["yikanxiaoshuo\\.com\\/\\d+[\\_\\/](\\d+)\\/([\\d]*)(\\.html)?"],
+    "8zwdu": ["8zwdu\\.com\\/\\d+[\\_\\/](\\d+)\\/([\\d]*)(\\.html)?"],
+    "kanmaoxian": ["kanmaoxian\\.com\\/(?:book|\\d+)\\/(\\d+)\\/?([\\d]*)(\\.html)?"],
+    "kayegenet": ["kayege\\.net\\/(?:book|\\d+)[\\_\\/](\\d+)\\/?([\\d]*)(\\.html)?"],
+    "4gxsw": ["4gxsw\\.com\\/(?:book|html\\/\\d+)\\/(\\d+)\\/?([\\d]*)(\\.html)?"],
+    "qinqinxsw": ["qinqinxsw\\.com\\/(?:book|\\d+)[\\_\\/](\\d+)\\/?([\\d]*)(\\.html)?"],
+    "read8": ["read8\\.net\\/(?:dushu)\\/(\\d+)\\/([\\d]*)(\\.html)?"],
+    "ciweimao": ["ciweimao\\.com\\/book\\/(\\d+)"],
+    "wkkshu": ["wkkshu\\.com\\/(?:xs\\/\\d+\\/|\\d+_)(\\d+)\\/([\\d]*)(\\.html)?"],
+    "168kanshu": ["168kanshu\\.com\\/(?:xs\\/\\d+\\/|\\d+_)(\\d+)\\/([\\d]*)(\\.html)?"],
+    "wanbentxt": ["wanbentxt\\.com\\/(\\d+)\\/([\\d_]*)(\\.html)?"],
+    "38kanshu": ["mijiashe\\.com\\/(\\d+)\\/([\\d_]*)(\\.html)?"],
+    "duanqingsi": ["duanqingsi\\.com\\/(\\d+)\\/([\\d_]*)(\\.html)?"],
+    "faloo": ["\\.faloo\\.com\\/[pfboklithtm]+\\/(\\d+)(?:\\.html|\\/(\\d+)\\.html)?"],
+    "qiuxiaoshuo": ["qiuxiaoshuo\\.com\\/(?:book|read)[\\/\\-](\\d+)[\\/\\-]?([\\d]*)"],
+    "dibaqu123": ["dibaqu123\\.com\\/\\d+\\/(\\d+)\\/?([\\d]*)(\\.html)?"],
+    "jiacuan": ["jiacuan\\.com\\/\\d+\\/(\\d+)\\/?([\\d]*)(\\.html)?"],
+    "shubaow": ["shubaow\\.net\\/\\d+_(\\d+)\\/([\\d]*)(\\.html)?"],
+    "biqugeinfo": ["biquge\\.info\\/\\d+_(\\d+)\\/([\\d]*)(\\.html)?"],
+    "shumilou": ["shumilou\\.net\\/\\d+\\/(\\d+)\\/([\\d]*)(\\.html)?"],
+    "xbiquge": ["xbiquge\\.cc\\/book\\/(\\d+)\\/([\\d]*)(\\.html)?"],
+    "paoshu8": ["paoshu8\\.com\\/\\d+_(\\d+)\\/([\\d]*)(\\.html)?"],
+    "duokan8": ["duokan8\\.com\\/\\d+_(\\d+)\\/([\\d]*)(\\.html)?"],
+    "biqugecom": ["biquge\\.com\\/\\d+_(\\d+)\\/([\\d]*)(\\.html)?"],
+    "hetushu": ["hetushu\\.com\\/book\\/(\\d+)\\/([\\d]*)(\\.html)?"],
+    "nofff": ["nofff\\.com\\/(\\d+)\\/([\\d]*)\\/?$"],
+    "uuxs": ["uuxs\\.tw\\/ls\\/\\d+_(\\d+)\\/([\\d]*)(\\.html)?"],
+    "ranwenla": ["ranwen\\.la\\/files\\/article\\/\\d+\\/(\\d+)\\/([\\d]*)(\\.html)?"],
+    "66wx": ["66wx\\.com\\/(\\d+)_\\d+\\/read([\\d]*)(\\.html)?"],
+    "biqugexs": ["biqugexs\\.com\\/\\d+_(\\d+)\\/([\\d]*)(\\.html)?"],
+    "230book": ["230book\\.com\\/book\\/(\\d+)\\/([\\d]*)(\\.html)?"],
+    "shumiloutw": ["shumilou\\.(?:co|tw)\\/book_(\\d+)\\/([\\d]*)(\\.html)?"],
+    "biqubu": ["biqubu\\.com\\/book_(\\d+)\\/([\\d]*)(\\.html)?"],
+    "521danmei": ["521danmei\\.org\\/read\\/(\\d+)\\/([\\d]*)\\/?$"],
+    "bxwxorg": ["bxwxorg\\.com\\/read\\/(\\d+)\\/([\\d]*)(\\.html)?"],
+    "qidian": ["qidian\\.com\\/(?:book|info)\\/(\\d+)"],
+    "zwdu": ["zwdu\\.com\\/book\\/(\\d+)\\/([\\d]*)(\\.html)?"],
+    "xingeweb": ["xingeweb\\.com\\/ddxs\\/(\\d+)\\/([\\d]*)(\\.html)?"],
     "zongheng": [
-        "book.zongheng.com\\/chapter\\/(\\d+)\\/([\\d]*)(\.html)?",
-        "book.zongheng.com\\/book\\/(\\d+)(?:\\.html)?"
+        "book\\.zongheng\\.com\\/chapter\\/(\\d+)\\/([\\d]*)(\\.html)?",
+        "book\\.zongheng\\.com\\/book\\/(\\d+)(?:\\.html)?"
     ],
-    "biqugese": ["biquge.se\\/(\\d+)\\/([\\d]*)(\.html)?"],
-    "qiushubang": ["qiushubang.com\\/(\\d+)\\/([\\d]*)(\.html)?"],
-    "xinshuhaige": ["xinshuhaige.com\\/(\\d+)\\/([\\d]*)(\.html)?"],
-    "oldtimescc": ["oldtimescc.cc\\/go\\/(\\d+)\\/([\\d]*)(\.html)?"],
-    "sinodan": ["sinodan.cc\\/view\\/([\\d]*)(\.html)?"],
-    "wuwuxs": ["wuwuxs.com\\/\\d+_(\\d+)\\/([\\d]*)(\.html)?"],
-    "hs313": ["hs313.net\\/book\\/(\\d+)\\/([\\d]*)(\.html)?"],
-    "shuchong": ["shuchong.info\\/chapter\\/(\\d+)\\/([\\d]*)(\.html)?"],
-    "shucw": ["shucw.com\\/html\\/\\d+\\/(\\d+)\\/([\\d]*)(\.html)?"],
-    "shumizu": ["shumizu.com\\/\\d+\\/(\\d+)\\/([\\d]*)(\.html)?"],
-    "tadu": ["tadu.com\\/book\\/(\\d+)\\/?([\\d]*)\\/?\?"],
+    "biqugese": ["biquge\\.se\\/(\\d+)\\/([\\d]*)(\\.html)?"],
+    "qiushubang": ["qiushubang\\.com\\/(\\d+)\\/([\\d]*)(\\.html)?"],
+    "xinshuhaige": ["xinshuhaige\\.com\\/(\\d+)\\/([\\d]*)(\\.html)?"],
+    "oldtimescc": ["oldtimescc\\.cc\\/go\\/(\\d+)\\/([\\d]*)(\\.html)?"],
+    "sinodan": ["sinodan\\.cc\\/view\\/([\\d]*)(\\.html)?"],
+    "wuwuxs": ["wuwuxs\\.com\\/\\d+_(\\d+)\\/([\\d]*)(\\.html)?"],
+    "hs313": ["hs313\\.net\\/book\\/(\\d+)\\/([\\d]*)(\\.html)?"],
+    "shuchong": ["shuchong\\.info\\/chapter\\/(\\d+)\\/([\\d]*)(\\.html)?"],
+    "shucw": ["shucw\\.com\\/html\\/\\d+\\/(\\d+)\\/([\\d]*)(\\.html)?"],
+    "shumizu": ["shumizu\\.com\\/\\d+\\/(\\d+)\\/([\\d]*)(\\.html)?"],
+    "tadu": ["tadu\\.com\\/book\\/(\\d+)\\/?([\\d]*)\\/?$"],
     "ptwxz": [
-        "ptwxz.com\\/bookinfo\\/\\d+\\/(\\d+)\\.html",
-        "ptwxz.com\\/html\\/\\d+\\/(\\d+)\\/(\\d+)\\.html",
-        "ptwxz.com\\/html\\/\\d+\\/(\\d+)\\/"
+        "ptwxz\\.com\\/bookinfo\\/\\d+\\/(\\d+)\\.html",
+        "ptwxz\\.com\\/html\\/\\d+\\/(\\d+)\\/(\\d+)\\.html",
+        "ptwxz\\.com\\/html\\/\\d+\\/(\\d+)\\/"
     ]
 };
+
+const COMPILED_NOVEL_SITES = Object.entries(SUPPORTED_NOVEL_SITES).map(([host, patterns]) => ({
+    host,
+    regexes: patterns.map(pattern => new RegExp(pattern, 'i'))
+}));
 
 // URL Pattern Matching
 /**
@@ -107,23 +111,22 @@ function parseNovelUrl(url) {
         return false;
     }
 
-    for (const [hostname, patterns] of Object.entries(SUPPORTED_NOVEL_SITES)) {
-        for (const pattern of patterns) {
-            const regex = new RegExp(pattern, 'i');
+    for (const { host, regexes } of COMPILED_NOVEL_SITES) {
+        for (const regex of regexes) {
             const match = regex.exec(url);
-            
+
             if (match) {
-                const result = { host: hostname, bookid: match[1] };
-                
+                const result = { host, bookid: match[1] };
+
                 if (match[2] && match[2] !== match[1] && /^[\d_\-]+$/.test(match[2])) {
                     result.chapterid = match[2];
                 }
-                
+
                 return result;
             }
         }
     }
-    
+
     return false;
 }
 
@@ -135,33 +138,6 @@ function parseNovelUrl(url) {
 function isValidUrl(str) {
     const urlIndicators = ['.com', '.net', '.cn', '.org', '.vn', '.us', '.tk', '.cc', 'http'];
     return urlIndicators.some(indicator => str.includes(indicator));
-}
-
-// Novel Site Integration
-/**
- * Opens a novel URL in SangTacViet translation site
- * @param {string} url - Original novel URL
- * @param {Object} tab - Chrome tab object
- */
-function openNovelInSangTacViet(url, tab) {
-    if (!isValidUrl(url)) {
-        showAlert(tab.id, "Không phải liên kết");
-        return;
-    }
-
-    const parseResult = parseNovelUrl(url);
-    
-    if (!parseResult) {
-        showAlert(tab.id, "Nguồn truyện không hỗ trợ hoặc không phải nguồn truyện.");
-        return;
-    }
-
-    const { host, bookid, chapterid } = parseResult;
-    const translationUrl = chapterid 
-        ? `${SANGTACVIET_BASE_URL}${host}/1/${bookid}/${chapterid}/`
-        : `${SANGTACVIET_BASE_URL}${host}/1/${bookid}/`;
-
-    chrome.tabs.create({ url: translationUrl });
 }
 
 // Standard ZH -> VI Translation & 2-Tier Cache Configuration (L1 RAM + L2 IndexedDB)
@@ -701,11 +677,22 @@ async function handleStandardBatchTranslate(texts) {
         return output;
     }
 
+    // Deduplicate missing texts before batching so repeated strings are only translated once
+    const uniqueMissingMap = new Map();
+    for (const entry of missingEntries) {
+        let group = uniqueMissingMap.get(entry.text);
+        if (!group) {
+            group = { text: entry.text, indices: [] };
+            uniqueMissingMap.set(entry.text, group);
+        }
+        group.indices.push(entry.index);
+    }
+
     const batches = [];
     let currentBatch = [];
     let currentChars = 0;
 
-    for (const entry of missingEntries) {
+    for (const entry of uniqueMissingMap.values()) {
         const len = entry.text.length;
         if (
             currentBatch.length > 0 &&
@@ -723,14 +710,28 @@ async function handleStandardBatchTranslate(texts) {
     }
 
     const newlyTranslated = [];
+    let failedBatches = 0;
+    let lastBatchError = null;
     const tasks = batches.map(batch => async () => {
-        const translatedList = await translateBatchChunk(batch.map(item => item.text));
-        for (let i = 0; i < batch.length; i++) {
-            const item = batch[i];
-            const translated = translatedList[i] ?? item.text;
-            output[item.index] = translated;
-            setStandardCache(item.text, translated);
-            newlyTranslated.push({ k: item.text, v: translated });
+        try {
+            const translatedList = await translateBatchChunk(batch.map(item => item.text));
+            for (let i = 0; i < batch.length; i++) {
+                const item = batch[i];
+                const translated = translatedList[i] ?? item.text;
+                for (const idx of item.indices) {
+                    output[idx] = translated;
+                }
+                setStandardCache(item.text, translated);
+                newlyTranslated.push({ k: item.text, v: translated });
+            }
+        } catch (err) {
+            failedBatches++;
+            lastBatchError = err;
+            for (const item of batch) {
+                for (const idx of item.indices) {
+                    output[idx] = item.text;
+                }
+            }
         }
     });
 
@@ -738,7 +739,37 @@ async function handleStandardBatchTranslate(texts) {
     if (newlyTranslated.length > 0) {
         await idbPutBatch(newlyTranslated);
     }
+    if (failedBatches === batches.length && lastBatchError) {
+        throw lastBatchError;
+    }
     return output;
+}
+
+const DEFAULT_STV_SERVER = "comic.sangtacvietcdn.xyz/tsm.php?cdn=";
+const ALLOWED_STV_SERVERS = new Set([
+    DEFAULT_STV_SERVER,
+    "sangtacviet.com",
+    "sangtacviet.app"
+]);
+const NOVEL_TIMEOUT_MS = 12000;
+
+async function handleNovelTranslate(content, server) {
+    if (typeof content !== "string" || !content) {
+        return "";
+    }
+    const safeServer = ALLOWED_STV_SERVERS.has(server) ? server : DEFAULT_STV_SERVER;
+    const url = `https://${safeServer}/`;
+    const response = await fetchWithTimeout(url, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8"
+        },
+        body: "sajax=trans&content=" + encodeURIComponent(content)
+    }, NOVEL_TIMEOUT_MS);
+    if (!response.ok) {
+        throw new Error(`Novel server HTTP ${response.status}`);
+    }
+    return await response.text();
 }
 
 // Context Menu Setup
@@ -775,10 +806,10 @@ const contextMenuHandlers = {
  * Handles copying original text from selection
  */
 function handleCopyOriginalText(info, tab) {
+    if (!tab?.id) return;
     chrome.tabs.sendMessage(tab.id, "copySelected", { frameId: info.frameId }, (data) => {
-        if (data?.value) {
-            executeScriptInTab(tab.id, copyTextToClipboard, JSON.stringify(data.value));
-        }
+        if (chrome.runtime.lastError || !data?.value) return;
+        executeScriptInTab(tab.id, copyTextToClipboard, data.value);
     });
 }
 
@@ -786,8 +817,9 @@ function handleCopyOriginalText(info, tab) {
  * Handles adding names to translation database
  */
 function handleAddName(info, tab) {
+    if (!tab?.id) return;
     chrome.tabs.sendMessage(tab.id, "copyName", { frameId: info.frameId }, (data) => {
-        if (!data?.chi || !data?.vi) return;
+        if (chrome.runtime.lastError || !data?.chi || !data?.vi) return;
 
         const chineseText = data.chi.trim();
         if (chineseText.length >= 20) return;
@@ -809,13 +841,15 @@ function handleAddName(info, tab) {
  * Handles image translation requests
  */
 function handleTranslateImage(info, tab) {
-    console.log("Translate image context menu clicked", info, tab);
+    if (!tab?.id) return;
     chrome.tabs.sendMessage(tab.id, {
         type: "translateImage",
         imageUrl: info.srcUrl,
     }, {
         frameId: info.frameId
-    }, () => {});
+    }, () => {
+        void chrome.runtime.lastError;
+    });
 }
 
 // Utility Functions
@@ -836,22 +870,22 @@ function toTitleCase(str) {
  * @param {string} text - Text to copy
  */
 function copyTextToClipboard(text) {
-    const textarea = document.createElement('textarea');
-    document.body.appendChild(textarea);
-    textarea.value = text;
-    textarea.focus();
-    textarea.select();
-    document.execCommand('copy');
-    textarea.remove();
-}
-
-/**
- * Shows an alert in the specified tab
- * @param {number} tabId - Tab ID
- * @param {string} message - Alert message
- */
-function showAlert(tabId, message) {
-    executeScriptInTab(tabId, function(msg) { alert(msg); }, message);
+    const fallbackCopy = () => {
+        const textarea = document.createElement('textarea');
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.value = text;
+        textarea.focus();
+        textarea.select();
+        document.execCommand('copy');
+        textarea.remove();
+    };
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        navigator.clipboard.writeText(text).catch(fallbackCopy);
+    } else {
+        fallbackCopy();
+    }
 }
 
 /**
@@ -868,13 +902,19 @@ function executeScriptInTab(tabId, func, args) {
     });
 }
 
-// Screen Capture & Translation Message Handler
+// Translation Message Handler
 chrome.runtime.onMessage.addListener((message, sender, callback) => {
-    switch (message.type) {
+    switch (message?.type) {
         case 'translateStandardBatch':
             handleStandardBatchTranslate(message.texts)
                 .then(translations => callback({ ok: true, translations }))
                 .catch(err => callback({ ok: false, error: err?.message || "Translation failed" }));
+            return true;
+
+        case 'translateNovelText':
+            handleNovelTranslate(message.content, message.server)
+                .then(text => callback({ ok: true, text }))
+                .catch(err => callback({ ok: false, error: err?.message || "Novel translation failed" }));
             return true;
 
         case 'detectNovelSite':
@@ -904,27 +944,6 @@ chrome.runtime.onMessage.addListener((message, sender, callback) => {
                 .then(stats => callback({ ok: true, ...stats }))
                 .catch(err => callback({ ok: false, error: err?.message || "Import failed" }));
             return true;
-
-        case 'getScreen':
-            chrome.desktopCapture.chooseDesktopMedia(
-                [chrome.desktopCapture.DesktopCaptureSourceType.TAB],
-                (streamId) => {
-                    callback({
-                        video: {
-                            mandatory: {
-                                chromeMediaSource: 'desktop',
-                                chromeMediaSourceId: streamId
-                            }
-                        }
-                    });
-                }
-            );
-            return true; // Keep callback for async response
-
-        case 'cancelGetScreen':
-            chrome.desktopCapture.cancelChooseDesktopMedia(message.request);
-            callback({ ...message, type: 'canceledGetScreen' });
-            return false;
     }
 });
 
@@ -936,5 +955,9 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
     }
 });
 
-// Initialize
-initializeContextMenus();
+chrome.runtime.onInstalled.addListener(() => {
+    chrome.contextMenus.removeAll(() => {
+        void chrome.runtime.lastError;
+        initializeContextMenus();
+    });
+});

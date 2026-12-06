@@ -4,30 +4,41 @@ function g(id) {
 
 const nameKey = "namedata";
 
-async function getString(id) {
+async function getNamedata() {
 	return new Promise((resolve) => {
-		chrome.storage.sync.get([id], function(result) {
-			resolve(result[id]);
+		chrome.storage.local.get([nameKey], function(localRes) {
+			if (!chrome.runtime.lastError && typeof localRes[nameKey] === "string") {
+				resolve(localRes[nameKey]);
+				return;
+			}
+			chrome.storage.sync.get([nameKey], function(syncRes) {
+				var syncVal = (!chrome.runtime.lastError && typeof syncRes[nameKey] === "string") ? syncRes[nameKey] : "";
+				resolve(syncVal);
+			});
 		});
 	});
 }
 
-async function setString(id, value) {
-	return new Promise((resolve) => {
-		chrome.storage.sync.set({ [id]: value }, function() {
-			resolve();
+async function setNamedata(value) {
+	return new Promise((resolve, reject) => {
+		chrome.storage.local.set({ [nameKey]: value }, function() {
+			if (chrome.runtime.lastError) {
+				reject(new Error(chrome.runtime.lastError.message));
+			} else {
+				resolve();
+			}
 		});
 	});
 }
 
 async function appendNamedata(name) {
-	var olddata = await getString(nameKey);
+	var olddata = await getNamedata();
 	if (olddata) {
 		olddata += "\n" + name;
 	} else {
 		olddata = name;
 	}
-	await setString(nameKey, olddata);
+	await setNamedata(olddata);
 }
 
 function parseQuery() {
@@ -54,6 +65,8 @@ document.addEventListener("DOMContentLoaded", async function() {
 		}
 		appendNamedata(data).then(() => {
 			window.close();
+		}).catch((err) => {
+			console.error("Failed to save namedata:", err);
 		});
 	});
 	g("cancel").addEventListener("click", function() {

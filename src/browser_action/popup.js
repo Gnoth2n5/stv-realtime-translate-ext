@@ -7,7 +7,6 @@ var DEFAULT_SETTINGS = {
 	heightauto: "true",
 	widthauto: "false",
 	scaleauto: "true",
-	enableajax: "false",
 	enablescript: "true",
 	strictarial: "false",
 	showbtn: "false",
@@ -24,7 +23,6 @@ var checkboxIds = [
 	"heightauto",
 	"widthauto",
 	"scaleauto",
-	"enableajax",
 	"enablescript",
 	"strictarial",
 	"showbtn"
@@ -168,7 +166,7 @@ function refreshActiveTabStatus() {
 			return;
 		}
 
-		chrome.tabs.sendMessage(activeTabId, { type: "getPageStatus" }, function(resp) {
+		chrome.tabs.sendMessage(activeTabId, { type: "getPageStatus" }, { frameId: 0 }, function(resp) {
 			if (chrome.runtime.lastError || !resp) {
 				renderPageStatus(null);
 			} else {
@@ -241,7 +239,7 @@ document.addEventListener("DOMContentLoaded", function() {
 						type: "setSiteProfile",
 						profile: chosen,
 						retranslate: true
-					}, function() {
+					}, { frameId: 0 }, function() {
 						void chrome.runtime.lastError;
 						setTimeout(refreshActiveTabStatus, 250);
 					});
@@ -252,7 +250,7 @@ document.addEventListener("DOMContentLoaded", function() {
 
 	g("btn-translate-now").addEventListener("click", function() {
 		if (!activeTabId) return;
-		chrome.tabs.sendMessage(activeTabId, { type: "translatePage" }, function() {
+		chrome.tabs.sendMessage(activeTabId, { type: "translatePage" }, { frameId: 0 }, function() {
 			void chrome.runtime.lastError;
 			setTimeout(refreshActiveTabStatus, 250);
 		});
@@ -260,7 +258,7 @@ document.addEventListener("DOMContentLoaded", function() {
 
 	g("btn-restore-original").addEventListener("click", function() {
 		if (!activeTabId) return;
-		chrome.tabs.sendMessage(activeTabId, { type: "restoreOriginal" }, function() {
+		chrome.tabs.sendMessage(activeTabId, { type: "restoreOriginal" }, { frameId: 0 }, function() {
 			void chrome.runtime.lastError;
 			refreshActiveTabStatus();
 		});
@@ -294,6 +292,29 @@ document.addEventListener("DOMContentLoaded", function() {
 			g("cache-stats").textContent = "Đã xóa sạch cache!";
 			setTimeout(refreshCacheStats, 1200);
 		});
+	});
+
+	chrome.runtime.onMessage.addListener(function(message, sender) {
+		if (
+			message &&
+			message.type === "pageStatusUpdated" &&
+			message.status &&
+			sender &&
+			sender.tab &&
+			sender.tab.id === activeTabId &&
+			(sender.frameId === 0 || sender.frameId === undefined)
+		) {
+			renderPageStatus(message.status);
+		}
+	});
+
+	chrome.storage.onChanged.addListener(function(changes, areaName) {
+		if (areaName !== "sync") return;
+		if (changes.excludes) {
+			currentExcludesList = parseExcludes(changes.excludes.newValue);
+			updateExcludeButton();
+			setTimeout(refreshActiveTabStatus, 80);
+		}
 	});
 
 	refreshCacheStats();
