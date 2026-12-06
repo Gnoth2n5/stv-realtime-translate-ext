@@ -429,6 +429,32 @@ function isNovelSiteUrl(url) {
     }
 }
 
+function getNameScopeInfo(url) {
+    if (!url || typeof url !== "string") {
+        return { scopeKey: "", scopeLabel: "", isBook: false };
+    }
+    const parsedNovel = parseNovelUrl(url);
+    if (parsedNovel && parsedNovel.host && parsedNovel.bookid) {
+        return {
+            scopeKey: `book:${parsedNovel.host}:${parsedNovel.bookid}`,
+            scopeLabel: `${parsedNovel.host} #${parsedNovel.bookid}`,
+            isBook: true
+        };
+    }
+    try {
+        const parsedUrl = new URL(url);
+        if (parsedUrl.protocol === "http:" || parsedUrl.protocol === "https:") {
+            const hostname = parsedUrl.hostname.toLowerCase();
+            return {
+                scopeKey: `site:${hostname}`,
+                scopeLabel: hostname,
+                isBook: false
+            };
+        }
+    } catch (e) {}
+    return { scopeKey: "", scopeLabel: "", isBook: false };
+}
+
 /**
  * Normalizes minor whitespace drifts around inline markers like [ 0 ] or [/ 0]
  * @param {string} translated
@@ -531,12 +557,51 @@ async function fetchMicrosoftEdgeBatch(texts) {
     });
 }
 
-async function translateSingleViaGoogle(text) {
+const GOOGLE_SINGLE_MAX_CHARS = 4000;
+
+function splitLongTextForGoogle(text, maxLen = GOOGLE_SINGLE_MAX_CHARS) {
+    if (typeof text !== "string" || text.length <= maxLen) return [text];
+    const parts = [];
+    let remaining = text;
+    while (remaining.length > maxLen) {
+        const slice = remaining.slice(0, maxLen);
+        let splitAt = -1;
+        for (const sep of ["\n", "。", "！", "？", "!", "?", "；", ";", "，", ","]) {
+            const idx = slice.lastIndexOf(sep);
+            if (idx > Math.floor(maxLen * 0.4)) {
+                splitAt = Math.max(splitAt, idx + 1);
+            }
+        }
+        if (splitAt <= 0) {
+            splitAt = maxLen;
+        }
+        parts.push(remaining.slice(0, splitAt));
+        remaining = remaining.slice(splitAt);
+    }
+    if (remaining.length > 0) {
+        parts.push(remaining);
+    }
+    return parts;
+}
+
+async function translateSinglePartViaGoogle(text) {
     try {
         return await fetchGoogleGtx(text);
     } catch (primaryErr) {
         return await fetchGoogleClients5(text);
     }
+}
+
+async function translateSingleViaGoogle(text) {
+    if (typeof text !== "string" || text.length <= GOOGLE_SINGLE_MAX_CHARS) {
+        return await translateSinglePartViaGoogle(text);
+    }
+    const parts = splitLongTextForGoogle(text, GOOGLE_SINGLE_MAX_CHARS);
+    const translatedParts = [];
+    for (const part of parts) {
+        translatedParts.push(await translateSinglePartViaGoogle(part));
+    }
+    return translatedParts.join("");
 }
 
 async function translateBatchViaGoogle(chunkItems) {
@@ -729,7 +794,7 @@ async function handleStandardBatchTranslate(texts) {
             lastBatchError = err;
             for (const item of batch) {
                 for (const idx of item.indices) {
-                    output[idx] = item.text;
+                    output[idx] = null;
                 }
             }
         }
@@ -814,26 +879,17 @@ function handleCopyOriginalText(info, tab) {
 }
 
 /**
- * Handles adding names to translation database
+ * Handles adding names to translation database via inline STV-style modal
  */
 function handleAddName(info, tab) {
     if (!tab?.id) return;
-    chrome.tabs.sendMessage(tab.id, "copyName", { frameId: info.frameId }, (data) => {
-        if (chrome.runtime.lastError || !data?.chi || !data?.vi) return;
-
-        const chineseText = data.chi.trim();
-        if (chineseText.length >= 20) return;
-
-        const vietnameseText = data.vi.trim();
-        const query = `?text=${encodeURIComponent(chineseText)}&trans=${encodeURIComponent(toTitleCase(vietnameseText))}`;
-        const windowUrl = chrome.runtime.getURL(ADDNAME_WINDOW_PATH + query);
-
-        chrome.windows.create({
-            url: windowUrl,
-            type: 'popup',
-            width: 540,
-            height: 155
-        });
+    chrome.tabs.sendMessage(tab.id, {
+        type: "openInlineAddName",
+        selectionText: (info && typeof info.selectionText === "string") ? info.selectionText : ""
+    }, {
+        frameId: info.frameId
+    }, () => {
+        void chrome.runtime.lastError;
     });
 }
 
@@ -917,9 +973,20 @@ chrome.runtime.onMessage.addListener((message, sender, callback) => {
                 .catch(err => callback({ ok: false, error: err?.message || "Novel translation failed" }));
             return true;
 
-        case 'detectNovelSite':
-            callback({ isNovel: isNovelSiteUrl(message.url || sender?.tab?.url || "") });
+        case 'detectNovelSite': {
+            const targetUrl = message.url || sender?.tab?.url || "";
+            callback({
+                isNovel: isNovelSiteUrl(targetUrl),
+                ...getNameScopeInfo(targetUrl)
+            });
             return false;
+        }
+
+        case 'getNameScope': {
+            const targetUrl = message.url || sender?.tab?.url || "";
+            callback(getNameScopeInfo(targetUrl));
+            return false;
+        }
 
         case 'getCacheStats':
             getIdbCacheCount()

@@ -15,7 +15,7 @@ function checkOverflow(el,stl)
 }
 function isIgnore(el){
 	if(!el) return false;
-	if(el.id=="surf-menubar" || el.id=="mainbar" || el.id=="stv-floating-widget" || el.id=="stv-comic-btn" || el.id=="manga-reader-overlay"){
+	if(el.id=="surf-menubar" || el.id=="mainbar" || el.id=="stv-floating-widget" || el.id=="stv-comic-btn" || el.id=="manga-reader-overlay" || el.id=="stv-name-modal"){
 		return true;
 	}
 	return false;
@@ -106,6 +106,13 @@ async function resolveEffectiveProfile() {
 				});
 			});
 			isKnownNovelSiteFlag = Boolean(res && res.isNovel);
+			if (res && typeof res.scopeKey === "string" && res.scopeKey) {
+				if (currentNameScopeKey !== res.scopeKey) {
+					currentNameScopeKey = res.scopeKey;
+					currentNameScopeLabel = res.scopeLabel || location.hostname;
+					activeNameRules = null;
+				}
+			}
 		} catch (e) {
 			isKnownNovelSiteFlag = false;
 		}
@@ -217,34 +224,153 @@ var setting = {
 	siteProfiles: {}
 }
 var namedata = "";
-var namedatacache = null;
+var scopedNamedataMap = {};
+var currentNameScopeKey = "";
+var currentNameScopeLabel = "";
+var activeNameRules = null;
+
 function escapeRegExp(str) {
 	return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
-function replaceName(text){
-	var t = text;
-	if(namedatacache){
-		for(var i=0;i<namedatacache.length;i++){
-			t = t.replace(namedatacache[i][0], namedatacache[i][1]);
+
+function parseNameLines(raw) {
+	var list = [];
+	var lines = (raw || "").split(/\r?\n/);
+	for (var i = 0; i < lines.length; i++) {
+		var line = lines[i].trim();
+		if (!line || line.charAt(0) === "#" || line.indexOf("//") === 0) continue;
+		if (line.charAt(0) === "$") {
+			line = line.slice(1).trim();
 		}
-		return t;
-	}
-	namedatacache = [];
-	var n = (namedata || "").split("\n");
-	for(var i=0;i<n.length;i++){
-		var line = n[i].trim();
-		if(!line) continue;
 		var eqIdx = line.indexOf("=");
-		if(eqIdx <= 0) continue;
-		var src = line.slice(0, eqIdx);
-		var dst = line.slice(eqIdx + 1);
-		if(src && dst){
-			var r = new RegExp(escapeRegExp(src),"g");
-			namedatacache.push([r,dst]);
-			t = t.replace(r, dst);
+		if (eqIdx <= 0) continue;
+		var src = line.slice(0, eqIdx).trim();
+		var rawDst = line.slice(eqIdx + 1).trim();
+		if (!src || !rawDst) continue;
+		var dst = rawDst;
+		if (rawDst.indexOf("/") >= 0) {
+			var variants = rawDst.split("/");
+			for (var v = 0; v < variants.length; v++) {
+				var cand = variants[v].trim();
+				if (cand) {
+					dst = cand;
+					break;
+				}
+			}
+		}
+		if (src && dst) {
+			list.push({ src: src, dst: dst });
+		}
+	}
+	return list;
+}
+
+function rebuildNameRules() {
+	var merged = new Map();
+	var globalEntries = parseNameLines(namedata);
+	for (var i = 0; i < globalEntries.length; i++) {
+		merged.set(globalEntries[i].src, globalEntries[i].dst);
+	}
+	if (currentNameScopeKey && scopedNamedataMap && typeof scopedNamedataMap[currentNameScopeKey] === "string") {
+		var scopedEntries = parseNameLines(scopedNamedataMap[currentNameScopeKey]);
+		for (var j = 0; j < scopedEntries.length; j++) {
+			merged.set(scopedEntries[j].src, scopedEntries[j].dst);
+		}
+	}
+	var pairs = [];
+	merged.forEach(function(dst, src) {
+		pairs.push({ src: src, dst: dst });
+	});
+	pairs.sort(function(a, b) {
+		return b.src.length - a.src.length;
+	});
+	activeNameRules = pairs.map(function(p) {
+		return {
+			src: p.src,
+			dst: p.dst,
+			regex: new RegExp(escapeRegExp(p.src), "g")
+		};
+	});
+	return activeNameRules;
+}
+
+function getActiveNameRules() {
+	if (!activeNameRules) {
+		return rebuildNameRules();
+	}
+	return activeNameRules;
+}
+
+function hashNameToken(str) {
+	var h = 2166136261;
+	for (var i = 0; i < str.length; i++) {
+		h ^= str.charCodeAt(i);
+		h = Math.imul(h, 16777619);
+	}
+	return (h >>> 0).toString(36).toUpperCase().slice(0, 4);
+}
+
+function replaceName(text) {
+	if (!text) return text;
+	var rules = getActiveNameRules();
+	if (!rules.length) return text;
+	var t = text;
+	for (var i = 0; i < rules.length; i++) {
+		if (t.indexOf(rules[i].src) !== -1) {
+			t = t.replace(rules[i].regex, rules[i].dst);
 		}
 	}
 	return t;
+}
+
+function protectNamesForStandard(text) {
+	if (!text) return { text: text, replacements: null };
+	var rules = getActiveNameRules();
+	if (!rules.length) return { text: text, replacements: null };
+	var out = text;
+	var replacements = [];
+	for (var i = 0; i < rules.length; i++) {
+		var rule = rules[i];
+		if (out.indexOf(rule.src) !== -1) {
+			var token = "STVN" + replacements.length + "_" + hashNameToken(rule.src + "=" + rule.dst) + "X";
+			out = out.replace(rule.regex, token);
+			replacements.push({ token: token, dst: rule.dst });
+		}
+	}
+	return {
+		text: out,
+		replacements: replacements.length > 0 ? replacements : null
+	};
+}
+
+function restoreNamesForStandard(text, replacements) {
+	if (!text || !replacements || replacements.length === 0) return text;
+	var out = text;
+	for (var i = 0; i < replacements.length; i++) {
+		var r = replacements[i];
+		out = out.replace(new RegExp(escapeRegExp(r.token), "gi"), r.dst);
+	}
+	return out;
+}
+
+async function ensureNameScope() {
+	if (currentNameScopeKey) return;
+	try {
+		var res = await new Promise(function(resolve) {
+			chrome.runtime.sendMessage({ type: "getNameScope", url: location.href }, function(resp) {
+				if (chrome.runtime.lastError) {
+					resolve(null);
+				} else {
+					resolve(resp || null);
+				}
+			});
+		});
+		if (res && typeof res.scopeKey === "string" && res.scopeKey) {
+			currentNameScopeKey = res.scopeKey;
+			currentNameScopeLabel = res.scopeLabel || location.hostname;
+			activeNameRules = null;
+		}
+	} catch (e) {}
 }
 chrome.storage.sync.get([
 		"enable",
@@ -294,25 +420,35 @@ chrome.storage.sync.get([
 	}
 	enableRemoveOverflow = !(setting.heightauto === false && setting.widthauto === false && setting.scaleauto === false);
 
-	chrome.storage.local.get(["namedata"], function(localRes) {
-		if (!chrome.runtime.lastError && typeof localRes["namedata"] === "string") {
-			namedata = localRes["namedata"];
+	chrome.storage.local.get(["namedata", "scopedNamedata"], function(localRes) {
+		if (!chrome.runtime.lastError && localRes) {
+			if (typeof localRes["namedata"] === "string") {
+				namedata = localRes["namedata"];
+			} else if (typeof result["namedata"] === "string") {
+				namedata = result["namedata"];
+				if (namedata) {
+					chrome.storage.local.set({ namedata: namedata }, function() {
+						void chrome.runtime.lastError;
+					});
+				}
+			}
+			if (localRes["scopedNamedata"] && typeof localRes["scopedNamedata"] === "object") {
+				scopedNamedataMap = localRes["scopedNamedata"];
+			}
 		} else if (typeof result["namedata"] === "string") {
 			namedata = result["namedata"];
-			if (namedata) {
-				chrome.storage.local.set({ namedata: namedata }, function() {
-					void chrome.runtime.lastError;
-				});
-			}
 		}
-		if (setting.showbtn && isTopFrame) {
-			if (document.body) {
-				showBtn();
-			} else {
-				window.addEventListener("DOMContentLoaded", showBtn, { once: true });
+		activeNameRules = null;
+		ensureNameScope().then(function() {
+			if (setting.showbtn && isTopFrame) {
+				if (document.body) {
+					showBtn();
+				} else {
+					window.addEventListener("DOMContentLoaded", showBtn, { once: true });
+				}
 			}
-		}
-		startScript();
+			startScript();
+		});
 	});
 });
 function countChild(node) {
@@ -493,11 +629,13 @@ function removeOverflow(){
 	});
 }
 
+var isNovelTranslating = false;
+var pendingNovelRetranslate = false;
 var realtimeTranslateLock = false;
 var chineseRegex = /[\u3400-\u9FBF]/;
 function recurTraver(node,arr,tarr){
 	if(!node)return;
-	if(node.nodeType === 1 && isIgnore(node)) return;
+	if(node.nodeType === 1 && isStandardIgnoredElement(node)) return;
 	for(var i=0;i<node.childNodes.length;i++){
 		var child = node.childNodes[i];
 		if(child.nodeType == 3){
@@ -506,7 +644,7 @@ function recurTraver(node,arr,tarr){
 				tarr.push( child.textContent );
 			}
 		}else if(child.nodeType == 1){
-			if(child.tagName!="SCRIPT" && child.tagName!="STYLE" && child.tagName!="NOSCRIPT" && !isIgnore(child))
+			if(!isStandardIgnoredElement(child))
 			recurTraver(child,arr,tarr);
 		}
 	}
@@ -566,6 +704,23 @@ async function isJK(text){
 		chrome.i18n.detectLanguage(text,rs);
 	});
 	return pm && pm.languages && pm.languages[0] && pm.languages[0].language == "ja";
+}
+
+async function isJapaneseSample(text) {
+	if (!text || typeof text !== "string") return false;
+	var kanaMatches = text.match(/[\u3040-\u30FF]/g);
+	var kanaCount = kanaMatches ? kanaMatches.length : 0;
+	if (kanaCount === 0) return false;
+	var cjkMatches = text.match(/[\u3400-\u9FBF]/g);
+	var cjkCount = cjkMatches ? cjkMatches.length : 0;
+	if (kanaCount >= 5 && (kanaCount / (kanaCount + cjkCount)) >= 0.15) {
+		return true;
+	}
+	try {
+		return await isJK(text.slice(0, 1500));
+	} catch (e) {
+		return false;
+	}
 }
 
 function recordTranslatedTextNode(node, originalText, translatedText) {
@@ -715,6 +870,10 @@ function collectNodesFromInlineSubtree(node, entries) {
 		if (isStandardIgnoredElement(node)) {
 			entries.push({ type: "opaque" });
 			return;
+		}
+		if (node.shadowRoot && !isIgnore(node)) {
+			monitorShadowRootMutation(node.shadowRoot);
+			collectNodesFromInlineSubtree(node.shadowRoot, entries);
 		}
 		for (var i = 0; i < node.childNodes.length; i++) {
 			collectNodesFromInlineSubtree(node.childNodes[i], entries);
@@ -979,7 +1138,31 @@ function invokeStandardObserver() {
 	observer.observe(document.body, { childList: true, subtree: true, characterData: true });
 }
 
-async function realtimeTranslateStandard() {
+async function processStandardChunk(chunkUnits) {
+	if (!chunkUnits || chunkUnits.length === 0 || isUserRestoredOriginal) return;
+	try {
+		var protectedList = chunkUnits.map(function(u) {
+			return protectNamesForStandard(u.serialized);
+		});
+		var translations = await sendStandardBatch(protectedList.map(function(p) { return p.text; }));
+		if (isUserRestoredOriginal) return;
+		isApplyingOwnDomChanges = true;
+		try {
+			for (var j = 0; j < chunkUnits.length; j++) {
+				if (typeof translations[j] === "string" && translations[j].length > 0) {
+					var restored = restoreNamesForStandard(translations[j], protectedList[j].replacements);
+					applyTranslatedStandardUnit(chunkUnits[j], restored);
+				}
+			}
+		} finally {
+			isApplyingOwnDomChanges = false;
+		}
+	} catch (err) {
+		console.warn("[STV Standard Translate] Chunk error:", err);
+	}
+}
+
+async function realtimeTranslateStandard(manualTrigger) {
 	if (isStandardTranslating) {
 		pendingStandardRetranslate = true;
 		return;
@@ -1031,6 +1214,20 @@ async function realtimeTranslateStandard() {
 			return;
 		}
 
+		if (!manualTrigger && units.length > 0 && trackedTextNodes.size === 0) {
+			var sampleParts = [];
+			var sampleLen = 0;
+			for (var sIdx = 0; sIdx < units.length && sampleLen < 1500; sIdx++) {
+				sampleParts.push(units[sIdx].serialized);
+				sampleLen += units[sIdx].serialized.length;
+			}
+			if (await isJapaneseSample(sampleParts.join("\n"))) {
+				pageTranslationState = "idle";
+				updateFloatingWidgetUI();
+				return;
+			}
+		}
+
 		// Prioritize units in or near the viewport first
 		var vh = window.innerHeight || 800;
 		units.sort(function(a, b) {
@@ -1044,12 +1241,12 @@ async function realtimeTranslateStandard() {
 		updateFloatingWidgetUI();
 
 		try {
-			// Chunk units into ~2200 char groups so viewport renders immediately
+			// Build chunks upfront (~2200 chars each)
 			var CHUNK_CHARS = 2200;
 			var CHUNK_COUNT = 25;
+			var chunks = [];
 			var idx = 0;
 			while (idx < units.length) {
-				if (isUserRestoredOriginal) break;
 				var chunkUnits = [];
 				var charSum = 0;
 				while (idx < units.length && chunkUnits.length < CHUNK_COUNT) {
@@ -1059,38 +1256,54 @@ async function realtimeTranslateStandard() {
 					charSum += len;
 					idx++;
 				}
-				var translations = await sendStandardBatch(chunkUnits.map(function(u) { return u.serialized; }));
-				if (isUserRestoredOriginal) break;
-				isApplyingOwnDomChanges = true;
-				try {
-					for (var j = 0; j < chunkUnits.length; j++) {
-						if (translations[j]) {
-							applyTranslatedStandardUnit(chunkUnits[j], translations[j]);
+				chunks.push(chunkUnits);
+			}
+
+			// Render first viewport chunk immediately
+			if (chunks.length > 0 && !isUserRestoredOriginal) {
+				await processStandardChunk(chunks[0]);
+			}
+
+			// Translate remaining chunks concurrently (2 workers)
+			if (chunks.length > 1 && !isUserRestoredOriginal) {
+				var nextChunkIdx = 1;
+				var workerCount = Math.min(2, chunks.length - 1);
+				var workers = [];
+				for (var w = 0; w < workerCount; w++) {
+					workers.push((async function() {
+						while (nextChunkIdx < chunks.length && !isUserRestoredOriginal) {
+							var cIdx = nextChunkIdx++;
+							await processStandardChunk(chunks[cIdx]);
 						}
-					}
-				} finally {
-					isApplyingOwnDomChanges = false;
+					})());
 				}
+				await Promise.all(workers);
 			}
 
 			if (!isUserRestoredOriginal && attrItems.length > 0) {
-				var attrTranslations = await sendStandardBatch(attrItems.map(function(a) { return a.text; }));
-				if (!isUserRestoredOriginal) {
-					isApplyingOwnDomChanges = true;
-					try {
-						for (var k = 0; k < attrItems.length; k++) {
-							var item = attrItems[k];
-							var translatedAttr = attrTranslations[k];
-							if (!translatedAttr) continue;
-							var origVal = (item.el.__stvOrigAttrs && item.el.__stvOrigAttrs[item.attr] !== undefined)
-								? item.el.__stvOrigAttrs[item.attr]
-								: item.el[item.attr];
-							item.el[item.attr] = translatedAttr;
-							recordTranslatedAttr(item.el, item.attr, origVal, translatedAttr);
+				try {
+					var protectedAttrs = attrItems.map(function(a) { return protectNamesForStandard(a.text); });
+					var attrTranslations = await sendStandardBatch(protectedAttrs.map(function(p) { return p.text; }));
+					if (!isUserRestoredOriginal) {
+						isApplyingOwnDomChanges = true;
+						try {
+							for (var k = 0; k < attrItems.length; k++) {
+								var item = attrItems[k];
+								var rawTranslatedAttr = attrTranslations[k];
+								if (typeof rawTranslatedAttr !== "string" || !rawTranslatedAttr) continue;
+								var translatedAttr = restoreNamesForStandard(rawTranslatedAttr, protectedAttrs[k].replacements);
+								var origVal = (item.el.__stvOrigAttrs && item.el.__stvOrigAttrs[item.attr] !== undefined)
+									? item.el.__stvOrigAttrs[item.attr]
+									: item.el[item.attr];
+								item.el[item.attr] = translatedAttr;
+								recordTranslatedAttr(item.el, item.attr, origVal, translatedAttr);
+							}
+						} finally {
+							isApplyingOwnDomChanges = false;
 						}
-					} finally {
-						isApplyingOwnDomChanges = false;
 					}
+				} catch (attrErr) {
+					console.warn("[STV Standard Translate] Attribute error:", attrErr);
 				}
 			}
 
@@ -1109,7 +1322,7 @@ async function realtimeTranslateStandard() {
 			pendingStandardRetranslate = false;
 			setTimeout(function() {
 				if (!isUserRestoredOriginal) {
-					realtimeTranslateStandard();
+					realtimeTranslateStandard(false);
 				}
 			}, 0);
 		} else {
@@ -1118,8 +1331,154 @@ async function realtimeTranslateStandard() {
 	}
 }
 
+async function realtimeTranslateNovel(defered, manualTrigger) {
+	if (isNovelTranslating) {
+		pendingNovelRetranslate = true;
+		return;
+	}
+	isNovelTranslating = true;
+
+	try {
+		pruneDisconnectedTrackedNodes();
+		var totranslist = [];
+		var transtext = [];
+		var currnode = document.body;
+		recurTraver(q("title")[0], totranslist, transtext);
+		recurTraver(currnode, totranslist, transtext);
+
+		if (totranslist.length > 0) {
+			var transtext2 = transtext.join("=|==|=");
+			if (!manualTrigger && !defered) {
+				var isjk = await isJK(transtext2.slice(0, 1500));
+				if (isjk) {
+					setTimeout(function() {
+						if (!isUserRestoredOriginal) {
+							realtimeTranslate(true);
+						}
+					}, 2000);
+					return;
+				}
+			}
+			if (!isChinese) {
+				var newlen = transtext2.replace(/[\u3400-\u9FBF]+/g, "").length;
+				if (transtext2.length - newlen > 200) {
+					isChinese = true;
+				}
+			}
+
+			pageTranslationState = "translating";
+			updateFloatingWidgetUI();
+
+			var NOVEL_CHUNK_CHARS = 12000;
+			var NOVEL_CHUNK_NODES = 150;
+			var idx = 0;
+			var anyChunkSucceeded = false;
+
+			while (idx < totranslist.length && !isUserRestoredOriginal) {
+				var chunkNodes = [];
+				var chunkTexts = [];
+				var charSum = 0;
+				while (idx < totranslist.length && chunkNodes.length < NOVEL_CHUNK_NODES) {
+					var len = transtext[idx].length;
+					if (chunkNodes.length > 0 && charSum + len > NOVEL_CHUNK_CHARS) break;
+					chunkNodes.push(totranslist[idx]);
+					chunkTexts.push(transtext[idx]);
+					charSum += len + 6;
+					idx++;
+				}
+
+				try {
+					var joinedChunk = chunkTexts.join("=|==|=");
+					var responseText = await sendNovelTranslate(replaceName(joinedChunk));
+					if (isUserRestoredOriginal) break;
+					var translateds = responseText.split("=|==|=");
+					isApplyingOwnDomChanges = true;
+					try {
+						for (var i = 0; i < chunkNodes.length; i++) {
+							if (translateds[i] !== undefined) {
+								chunkNodes[i].textContent = translateds[i];
+								recordTranslatedTextNode(chunkNodes[i], chunkTexts[i], translateds[i]);
+							} else {
+								chunkNodes[i].orgn = chunkTexts[i];
+							}
+							if (chunkNodes[i].parentElement && !chunkNodes[i].parentElement.popable) {
+								chunkNodes[i].parentElement.addEventListener("mouseenter", poporgn);
+								chunkNodes[i].parentElement.popable = true;
+							}
+						}
+					} finally {
+						isApplyingOwnDomChanges = false;
+					}
+					anyChunkSucceeded = true;
+				} catch (err) {
+					console.warn("[STV Novel Translate] Chunk error:", err);
+				}
+			}
+
+			if (!isUserRestoredOriginal) {
+				if (anyChunkSucceeded) {
+					if (isChinese && enableRemoveOverflow) {
+						removeOverflow();
+					}
+					invokeOnChinesePage();
+				}
+				pageTranslationState = (trackedTextNodes.size > 0 || trackedAttrElements.size > 0) ? "translated" : "idle";
+				updateFloatingWidgetUI();
+			}
+		}
+
+		if (!isUserRestoredOriginal) {
+			var totranslist2 = [];
+			var transtext3 = [];
+			translatePlaceholder(totranslist2, transtext3);
+			if (totranslist2.length > 0) {
+				try {
+					var transtext4 = transtext3.join("=|==|=");
+					var attrResp = await sendNovelTranslate(replaceName(transtext4));
+					if (!isUserRestoredOriginal) {
+						var translatedAttrs = attrResp.split("=|==|=");
+						isApplyingOwnDomChanges = true;
+						try {
+							for (var a = 0; a < translatedAttrs.length; a++) {
+								var obj = translatedAttrs[a].split("<obj>");
+								var targetEl = totranslist2[obj[0]];
+								if (!targetEl) continue;
+								if (obj[1] == "title") {
+									recordTranslatedAttr(targetEl, "title", targetEl.title, obj[2]);
+									targetEl.title = obj[2];
+								} else if (obj[1] == "btnval") {
+									recordTranslatedAttr(targetEl, "value", targetEl.value, obj[2]);
+									targetEl.value = obj[2];
+								} else if (obj[1] == "plchd") {
+									recordTranslatedAttr(targetEl, "placeholder", targetEl.placeholder, obj[2]);
+									targetEl.placeholder = obj[2];
+								}
+							}
+						} finally {
+							isApplyingOwnDomChanges = false;
+						}
+					}
+				} catch (attrErr) {}
+			}
+		}
+	} finally {
+		isNovelTranslating = false;
+		if (pendingNovelRetranslate && !isUserRestoredOriginal) {
+			pendingNovelRetranslate = false;
+			setTimeout(function() {
+				if (!isUserRestoredOriginal) {
+					realtimeTranslateNovel(true, false);
+				}
+			}, 0);
+		} else {
+			pendingNovelRetranslate = false;
+		}
+	}
+}
+
 async function realtimeTranslate(defered,btn){
-	if (!btn) {
+	var manualTrigger = Boolean(btn);
+	if (!manualTrigger) {
 		if (realtimeTranslateLock || !setting.enable || isUserRestoredOriginal) {
 			return;
 		}
@@ -1134,98 +1493,11 @@ async function realtimeTranslate(defered,btn){
 	var profile = await resolveEffectiveProfile();
 	updateFloatingWidgetUI();
 	if (profile === "standard") {
-		await realtimeTranslateStandard();
+		await realtimeTranslateStandard(manualTrigger);
 		return;
 	}
 
-	pruneDisconnectedTrackedNodes();
-	var totranslist =[];
-	var transtext =[];
-	var currnode = document.body;
-	recurTraver(q("title")[0],totranslist,transtext);
-	recurTraver(currnode,totranslist,transtext);
-	if(totranslist.length > 0){
-		var transtext2 = transtext.join("=|==|=");
-		var isjk = await isJK(transtext2);
-		if(isjk && !defered){
-			setTimeout(function(){
-				realtimeTranslate(true);
-			},2000);
-			return;
-		}
-		if(!isChinese){
-			var newlen = transtext2.replace(/[\u3400-\u9FBF]+/g,"").length;
-			if(transtext2.length - newlen > 200){
-				isChinese=true;
-			}
-		}
-		pageTranslationState = "translating";
-		updateFloatingWidgetUI();
-		sendNovelTranslate(replaceName(transtext2)).then(function(responseText) {
-			if (isUserRestoredOriginal) return;
-			var translateds = responseText.split("=|==|=");
-			isApplyingOwnDomChanges = true;
-			try {
-				for(var i=0;i<totranslist.length;i++){
-					if (translateds[i] !== undefined) {
-						totranslist[i].textContent = translateds[i];
-						recordTranslatedTextNode(totranslist[i], transtext[i], translateds[i]);
-					} else {
-						totranslist[i].orgn = transtext[i];
-					}
-					if(totranslist[i].parentElement && !totranslist[i].parentElement.popable){
-						totranslist[i].parentElement.addEventListener("mouseenter", poporgn);
-						totranslist[i].parentElement.popable = true;
-					}
-				}
-			} finally {
-				isApplyingOwnDomChanges = false;
-			}
-			if(isChinese){
-				if(enableRemoveOverflow)
-					removeOverflow();
-				invokeOnChinesePage();
-			}
-			pageTranslationState = "translated";
-			updateFloatingWidgetUI();
-		}).catch(function(err) {
-			console.warn("[STV Novel Translate] Error:", err);
-			pageTranslationState = (trackedTextNodes.size > 0 || trackedAttrElements.size > 0) ? "translated" : "idle";
-			updateFloatingWidgetUI();
-		});
-	}
-	var totranslist2 =[];
-	var transtext3 =[];
-	translatePlaceholder( totranslist2,transtext3 );	
-	if(totranslist2.length > 0){
-		var transtext4 = transtext3.join("=|==|=");
-		sendNovelTranslate(replaceName(transtext4)).then(function(responseText) {
-			if (isUserRestoredOriginal) return;
-			var translateds = responseText.split("=|==|=");
-			isApplyingOwnDomChanges = true;
-			try {
-				for(var i=0;i<translateds.length;i++){
-					var obj=translateds[i].split("<obj>");
-					var targetEl = totranslist2[obj[0]];
-					if(!targetEl) continue;
-					if(obj[1]=="title"){
-						recordTranslatedAttr(targetEl, "title", targetEl.title, obj[2]);
-						targetEl.title = obj[2];
-					}else
-					if(obj[1]=="btnval"){
-						recordTranslatedAttr(targetEl, "value", targetEl.value, obj[2]);
-						targetEl.value = obj[2];
-					}else
-					if(obj[1]=="plchd"){
-						recordTranslatedAttr(targetEl, "placeholder", targetEl.placeholder, obj[2]);
-						targetEl.placeholder = obj[2];
-					}
-				}
-			} finally {
-				isApplyingOwnDomChanges = false;
-			}
-		}).catch(function() {});
-	}
+	await realtimeTranslateNovel(defered, manualTrigger);
 }
 
 
@@ -1262,7 +1534,7 @@ function monitorShadowRootMutation(shadowRoot) {
 }
 
 function invokeOnChinesePage(){
-	if(isChinese && setting.enablescript){
+	if(setting.enablescript && document.body){
 		var MutationLock = false;
 		var DeferedCheck = false;
 		const observer = new MutationObserver(function(mutationsList){
@@ -1307,6 +1579,523 @@ function startScript(){
 	setTimeout(realtimeTranslate, 500);
 }
 
+function formatNameCase(str, mode) {
+	var clean = (str || "").trim().replace(/\s+/g, " ");
+	if (!clean) return "";
+	var words = clean.split(" ");
+	function capWord(w) {
+		if (!w) return "";
+		return w.charAt(0).toLocaleUpperCase("vi-VN") + w.slice(1).toLocaleLowerCase("vi-VN");
+	}
+	function lowWord(w) {
+		return w.toLocaleLowerCase("vi-VN");
+	}
+	if (mode === "lower") {
+		return words.map(lowWord).join(" ");
+	}
+	if (mode === "first") {
+		return words.map(function(w, i) { return i === 0 ? capWord(w) : lowWord(w); }).join(" ");
+	}
+	if (mode === "first2") {
+		return words.map(function(w, i) { return i < 2 ? capWord(w) : lowWord(w); }).join(" ");
+	}
+	if (mode === "lowerLast") {
+		if (words.length <= 1) return words.map(capWord).join(" ");
+		return words.map(function(w, i) { return i === words.length - 1 ? lowWord(w) : capWord(w); }).join(" ");
+	}
+	return words.map(capWord).join(" ");
+}
+
+function retranslateAffectedByName(src) {
+	activeNameRules = null;
+	rebuildNameRules();
+	if (!src) return;
+	isUserRestoredOriginal = false;
+	isApplyingOwnDomChanges = true;
+	try {
+		trackedTextNodes.forEach(function(node) {
+			if (!node || !node.isConnected || typeof node.__stvOriginal !== "string") return;
+			if (node.__stvOriginal.indexOf(src) !== -1) {
+				node.textContent = node.__stvOriginal;
+				delete node.__stvTranslated;
+			}
+		});
+		trackedAttrElements.forEach(function(el) {
+			if (!el || !el.isConnected || !el.__stvOrigAttrs) return;
+			["title", "placeholder", "value"].forEach(function(attr) {
+				var origVal = el.__stvOrigAttrs[attr];
+				if (typeof origVal === "string" && origVal.indexOf(src) !== -1) {
+					el[attr] = origVal;
+					if (el.__stvTransAttrs) {
+						delete el.__stvTransAttrs[attr];
+					}
+				}
+			});
+		});
+	} finally {
+		isApplyingOwnDomChanges = false;
+	}
+	realtimeTranslate(true, true);
+}
+
+function upsertNameInStorage(scopeMode, src, dst) {
+	return new Promise(function(resolve, reject) {
+		var useScoped = scopeMode === "scoped" && Boolean(currentNameScopeKey);
+		chrome.storage.local.get(["namedata", "scopedNamedata"], function(res) {
+			if (chrome.runtime.lastError) {
+				reject(new Error(chrome.runtime.lastError.message));
+				return;
+			}
+			var currentRaw = "";
+			var nextScopedMap = (res && res.scopedNamedata && typeof res.scopedNamedata === "object") ? Object.assign({}, res.scopedNamedata) : Object.assign({}, scopedNamedataMap);
+			if (useScoped) {
+				currentRaw = typeof nextScopedMap[currentNameScopeKey] === "string" ? nextScopedMap[currentNameScopeKey] : "";
+			} else {
+				currentRaw = typeof res.namedata === "string" ? res.namedata : namedata;
+			}
+
+			var lines = currentRaw ? currentRaw.split(/\r?\n/) : [];
+			var updated = false;
+			for (var i = 0; i < lines.length; i++) {
+				var trimmed = lines[i].trim();
+				if (!trimmed || trimmed.charAt(0) === "#" || trimmed.indexOf("//") === 0) continue;
+				var normalized = trimmed.charAt(0) === "$" ? trimmed.slice(1).trim() : trimmed;
+				var eqIdx = normalized.indexOf("=");
+				if (eqIdx > 0 && normalized.slice(0, eqIdx).trim() === src) {
+					lines[i] = src + "=" + dst;
+					updated = true;
+					break;
+				}
+			}
+			if (!updated) {
+				while (lines.length > 0 && !lines[lines.length - 1].trim()) {
+					lines.pop();
+				}
+				lines.push(src + "=" + dst);
+			}
+			var nextRaw = lines.join("\n");
+
+			var payload = {};
+			if (useScoped) {
+				nextScopedMap[currentNameScopeKey] = nextRaw;
+				payload.scopedNamedata = nextScopedMap;
+			} else {
+				payload.namedata = nextRaw;
+			}
+
+			chrome.storage.local.set(payload, function() {
+				if (chrome.runtime.lastError) {
+					reject(new Error(chrome.runtime.lastError.message));
+					return;
+				}
+				if (useScoped) {
+					scopedNamedataMap = nextScopedMap;
+				} else {
+					namedata = nextRaw;
+				}
+				activeNameRules = null;
+				resolve();
+			});
+		});
+	});
+}
+
+function extractClickedContextStrings(selectionText) {
+	var orig = "";
+	var trans = "";
+	var el = clickedEl;
+	if (el && el.nodeType === 3) {
+		el = el.parentElement;
+	}
+	for (var depth = 0; el && depth < 3 && el.tagName !== "BODY" && el.tagName !== "HTML"; depth++) {
+		var oParts = [];
+		var tParts = [];
+		for (var i = 0; i < el.childNodes.length; i++) {
+			var ch = el.childNodes[i];
+			if (ch.nodeType === 3) {
+				var oVal = ch.__stvOriginal !== undefined ? ch.__stvOriginal : (ch.orgn !== undefined ? ch.orgn : ch.textContent);
+				if (oVal) oParts.push(oVal);
+				if (ch.textContent) tParts.push(ch.textContent);
+			}
+		}
+		var joinedOrig = oParts.join("").trim();
+		if (joinedOrig && chineseRegex.test(joinedOrig)) {
+			orig = joinedOrig;
+			trans = tParts.join("").trim();
+			break;
+		}
+		if (!orig && joinedOrig) {
+			orig = joinedOrig;
+			trans = tParts.join("").trim();
+		}
+		el = el.parentElement;
+	}
+	if (!orig && selectionText && chineseRegex.test(selectionText)) {
+		orig = selectionText.trim();
+	}
+	if (!trans && selectionText && !chineseRegex.test(selectionText)) {
+		trans = selectionText.trim();
+	}
+	return { orig: orig, trans: trans };
+}
+
+async function openInlineAddNameModal(selectionText) {
+	if (!document.body) return;
+	await ensureNameScope();
+
+	var existing = document.getElementById("stv-name-modal");
+	if (existing && existing.parentNode) {
+		existing.parentNode.removeChild(existing);
+	}
+
+	var activeSelection = (selectionText || "").trim();
+	if (!activeSelection) {
+		try {
+			var winSel = window.getSelection();
+			if (winSel) activeSelection = winSel.toString().trim();
+		} catch (e) {}
+	}
+
+	var ctx = extractClickedContextStrings(activeSelection);
+	var origSentence = ctx.orig;
+	var transSentence = ctx.trans;
+
+	var host = document.createElement("div");
+	host.id = "stv-name-modal";
+	host.setAttribute("translate", "no");
+	host.style.cssText = "all: initial; position: fixed; inset: 0; z-index: 2147483647;";
+
+	var shadow = host.attachShadow({ mode: "open" });
+	var style = document.createElement("style");
+	style.textContent = [
+		":host { all: initial; position: fixed; inset: 0; z-index: 2147483647; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; }",
+		".backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45); display: flex; align-items: center; justify-content: center; padding: 16px; }",
+		".panel { width: 100%; max-width: 520px; background: #ffffff; color: #0f172a; border-radius: 12px; box-shadow: 0 20px 45px rgba(0, 0, 0, 0.28); border: 1px solid #e2e8f0; overflow: hidden; }",
+		".head { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; background: #f8fafc; border-bottom: 1px solid #e2e8f0; }",
+		".title { font-size: 14px; font-weight: 700; margin: 0; color: #0f172a; }",
+		".close-x { background: transparent; border: none; font-size: 18px; line-height: 1; cursor: pointer; color: #64748b; padding: 2px 6px; border-radius: 6px; }",
+		".close-x:hover { background: #e2e8f0; color: #0f172a; }",
+		".body { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; font-size: 13px; }",
+		".label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; color: #64748b; margin-bottom: 4px; display: block; }",
+		".sentence-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 10px; max-height: 92px; overflow-y: auto; line-height: 1.7; font-size: 15px; word-break: break-all; user-select: none; }",
+		".char { display: inline-block; padding: 1px 1px; border-radius: 3px; cursor: pointer; }",
+		".char:hover { background: #e2e8f0; }",
+		".char.sel { background: #10b981; color: #ffffff; font-weight: 600; }",
+		".trans-hint { font-size: 12px; color: #475569; background: #f1f5f9; border-radius: 6px; padding: 6px 8px; max-height: 54px; overflow-y: auto; }",
+		".btn-strip { display: flex; flex-wrap: wrap; gap: 6px; }",
+		".chip-btn { border: 1px solid #cbd5e1; background: #ffffff; color: #1e293b; border-radius: 6px; padding: 4px 8px; font-size: 11px; font-weight: 600; cursor: pointer; font-family: inherit; }",
+		".chip-btn:hover { background: #f1f5f9; border-color: #94a3b8; }",
+		".chip-btn:disabled { opacity: 0.45; cursor: not-allowed; }",
+		".input { width: 100%; box-sizing: border-box; border: 1px solid #cbd5e1; border-radius: 8px; padding: 8px 10px; font-size: 14px; font-family: inherit; color: #0f172a; background: #ffffff; }",
+		".input:focus { outline: none; border-color: #10b981; box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.18); }",
+		".scope-row { display: flex; gap: 10px; flex-wrap: wrap; }",
+		".scope-opt { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 8px; cursor: pointer; font-size: 12px; font-weight: 500; background: #ffffff; }",
+		".scope-opt input { margin: 0; }",
+		".footer { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 16px; background: #f8fafc; border-top: 1px solid #e2e8f0; }",
+		".btn { border: 1px solid transparent; border-radius: 8px; padding: 7px 14px; font-size: 13px; font-weight: 600; cursor: pointer; font-family: inherit; }",
+		".btn-cancel { background: #ffffff; border-color: #cbd5e1; color: #334155; }",
+		".btn-cancel:hover { background: #f1f5f9; }",
+		".btn-save { background: #10b981; color: #ffffff; }",
+		".btn-save:hover { background: #059669; }",
+		".err { color: #b91c1c; background: #fef2f2; border: 1px solid #fecaca; border-radius: 6px; padding: 6px 8px; font-size: 12px; display: none; }"
+	].join("\n");
+
+	var backdrop = document.createElement("div");
+	backdrop.className = "backdrop";
+	var panel = document.createElement("div");
+	panel.className = "panel";
+
+	var head = document.createElement("div");
+	head.className = "head";
+	var title = document.createElement("h3");
+	title.className = "title";
+	title.textContent = "Thêm Name nhanh (STV)";
+	var closeX = document.createElement("button");
+	closeX.type = "button";
+	closeX.className = "close-x";
+	closeX.textContent = "×";
+	head.appendChild(title);
+	head.appendChild(closeX);
+
+	var body = document.createElement("div");
+	body.className = "body";
+
+	var chiInput = document.createElement("input");
+	chiInput.type = "text";
+	chiInput.className = "input";
+	chiInput.placeholder = "Cụm từ tiếng Trung (VD: 叶凡)";
+
+	var viInput = document.createElement("input");
+	viInput.type = "text";
+	viInput.className = "input";
+	viInput.placeholder = "Tên tiếng Việt (VD: Diệp Phàm)";
+
+	var errBox = document.createElement("div");
+	errBox.className = "err";
+
+	var selStart = 0;
+	var selEnd = 0;
+	if (origSentence) {
+		if (activeSelection && chineseRegex.test(activeSelection) && origSentence.indexOf(activeSelection) !== -1) {
+			selStart = origSentence.indexOf(activeSelection);
+			selEnd = selStart + activeSelection.length;
+		} else {
+			var mRun = /[\u3400-\u9FBF]+/.exec(origSentence);
+			if (mRun) {
+				selStart = mRun.index;
+				selEnd = Math.min(origSentence.length, selStart + Math.min(2, mRun[0].length));
+			} else {
+				selStart = 0;
+				selEnd = Math.min(origSentence.length, 2);
+			}
+		}
+	}
+
+	var sentenceBox = null;
+	var charSpans = [];
+	function syncSelectionToUI() {
+		if (!origSentence) return;
+		if (selStart < 0) selStart = 0;
+		if (selEnd > origSentence.length) selEnd = origSentence.length;
+		if (selEnd <= selStart && origSentence.length > 0) {
+			selEnd = Math.min(origSentence.length, selStart + 1);
+		}
+		for (var i = 0; i < charSpans.length; i++) {
+			if (i >= selStart && i < selEnd) {
+				charSpans[i].classList.add("sel");
+			} else {
+				charSpans[i].classList.remove("sel");
+			}
+		}
+		chiInput.value = origSentence.slice(selStart, selEnd);
+	}
+
+	if (origSentence) {
+		var origBlock = document.createElement("div");
+		var origLabel = document.createElement("span");
+		origLabel.className = "label";
+		origLabel.textContent = "Chọn trên câu gốc (click chữ để chọn lại)";
+		origBlock.appendChild(origLabel);
+
+		sentenceBox = document.createElement("div");
+		sentenceBox.className = "sentence-box";
+		for (var cIdx = 0; cIdx < origSentence.length; cIdx++) {
+			(function(idx) {
+				var sp = document.createElement("span");
+				sp.className = "char";
+				sp.textContent = origSentence.charAt(idx);
+				sp.addEventListener("click", function() {
+					selStart = idx;
+					selEnd = Math.min(origSentence.length, idx + 2);
+					syncSelectionToUI();
+				});
+				charSpans.push(sp);
+				sentenceBox.appendChild(sp);
+			})(cIdx);
+		}
+		origBlock.appendChild(sentenceBox);
+
+		var expandStrip = document.createElement("div");
+		expandStrip.className = "btn-strip";
+		expandStrip.style.marginTop = "6px";
+
+		function makeExpandBtn(label, onClick) {
+			var b = document.createElement("button");
+			b.type = "button";
+			b.className = "chip-btn";
+			b.textContent = label;
+			b.addEventListener("click", onClick);
+			return b;
+		}
+		expandStrip.appendChild(makeExpandBtn("← Mở rộng", function() {
+			if (selStart > 0) {
+				selStart--;
+				syncSelectionToUI();
+			}
+		}));
+		expandStrip.appendChild(makeExpandBtn("Mở rộng →", function() {
+			if (selEnd < origSentence.length) {
+				selEnd++;
+				syncSelectionToUI();
+			}
+		}));
+		expandStrip.appendChild(makeExpandBtn("Thu trái →", function() {
+			if (selEnd - selStart > 1) {
+				selStart++;
+				syncSelectionToUI();
+			}
+		}));
+		expandStrip.appendChild(makeExpandBtn("← Thu phải", function() {
+			if (selEnd - selStart > 1) {
+				selEnd--;
+				syncSelectionToUI();
+			}
+		}));
+		origBlock.appendChild(expandStrip);
+		body.appendChild(origBlock);
+	}
+
+	if (transSentence) {
+		var transHint = document.createElement("div");
+		transHint.className = "trans-hint";
+		transHint.textContent = "Đang dịch: " + transSentence;
+		body.appendChild(transHint);
+	}
+
+	var chiBlock = document.createElement("div");
+	var chiLabel = document.createElement("span");
+	chiLabel.className = "label";
+	chiLabel.textContent = "Tiếng Trung";
+	chiBlock.appendChild(chiLabel);
+	chiBlock.appendChild(chiInput);
+	body.appendChild(chiBlock);
+
+	if (origSentence) {
+		syncSelectionToUI();
+	} else if (activeSelection && chineseRegex.test(activeSelection)) {
+		chiInput.value = activeSelection;
+	}
+
+	var viBlock = document.createElement("div");
+	var viLabel = document.createElement("span");
+	viLabel.className = "label";
+	viLabel.textContent = "Tiếng Việt & Định dạng nhanh STV";
+	viBlock.appendChild(viLabel);
+	if (activeSelection && !chineseRegex.test(activeSelection)) {
+		viInput.value = formatNameCase(activeSelection, "title");
+	} else if (transSentence && transSentence.length <= 40 && !chineseRegex.test(transSentence)) {
+		viInput.value = formatNameCase(transSentence, "title");
+	}
+	viBlock.appendChild(viInput);
+
+	var formatStrip = document.createElement("div");
+	formatStrip.className = "btn-strip";
+	formatStrip.style.marginTop = "6px";
+	[
+		{ label: "Hoa hết", mode: "title" },
+		{ label: "Hoa chữ đầu", mode: "first" },
+		{ label: "Hoa 2 đầu", mode: "first2" },
+		{ label: "Thường cuối", mode: "lowerLast" },
+		{ label: "Thường hết", mode: "lower" }
+	].forEach(function(item) {
+		var btn = document.createElement("button");
+		btn.type = "button";
+		btn.className = "chip-btn";
+		btn.textContent = item.label;
+		btn.addEventListener("click", function() {
+			viInput.value = formatNameCase(viInput.value, item.mode);
+			viInput.focus();
+		});
+		formatStrip.appendChild(btn);
+	});
+	viBlock.appendChild(formatStrip);
+	body.appendChild(viBlock);
+
+	var scopeBlock = document.createElement("div");
+	var scopeLabel = document.createElement("span");
+	scopeLabel.className = "label";
+	scopeLabel.textContent = "Phạm vi lưu";
+	scopeBlock.appendChild(scopeLabel);
+
+	var scopeRow = document.createElement("div");
+	scopeRow.className = "scope-row";
+
+	var selectedScopeMode = currentNameScopeKey ? "scoped" : "global";
+	if (currentNameScopeKey) {
+		var optScoped = document.createElement("label");
+		optScoped.className = "scope-opt";
+		var rScoped = document.createElement("input");
+		rScoped.type = "radio";
+		rScoped.name = "stv-name-scope";
+		rScoped.value = "scoped";
+		rScoped.checked = true;
+		rScoped.addEventListener("change", function() { if (this.checked) selectedScopeMode = "scoped"; });
+		optScoped.appendChild(rScoped);
+		optScoped.appendChild(document.createTextNode("Riêng: " + (currentNameScopeLabel || location.hostname)));
+		scopeRow.appendChild(optScoped);
+	}
+
+	var optGlobal = document.createElement("label");
+	optGlobal.className = "scope-opt";
+	var rGlobal = document.createElement("input");
+	rGlobal.type = "radio";
+	rGlobal.name = "stv-name-scope";
+	rGlobal.value = "global";
+	rGlobal.checked = !currentNameScopeKey;
+	rGlobal.addEventListener("change", function() { if (this.checked) selectedScopeMode = "global"; });
+	optGlobal.appendChild(rGlobal);
+	optGlobal.appendChild(document.createTextNode("Name chung (Mọi trang)"));
+	scopeRow.appendChild(optGlobal);
+	scopeBlock.appendChild(scopeRow);
+	body.appendChild(scopeBlock);
+	body.appendChild(errBox);
+
+	var footer = document.createElement("div");
+	footer.className = "footer";
+	var cancelBtn = document.createElement("button");
+	cancelBtn.type = "button";
+	cancelBtn.className = "btn btn-cancel";
+	cancelBtn.textContent = "Hủy";
+	var saveBtn = document.createElement("button");
+	saveBtn.type = "button";
+	saveBtn.className = "btn btn-save";
+	saveBtn.textContent = "Lưu & Cập nhật trang";
+	footer.appendChild(cancelBtn);
+	footer.appendChild(saveBtn);
+
+	panel.appendChild(head);
+	panel.appendChild(body);
+	panel.appendChild(footer);
+	backdrop.appendChild(panel);
+	shadow.appendChild(style);
+	shadow.appendChild(backdrop);
+
+	function onKeyDown(e) {
+		if (e.key === "Escape") {
+			closeModal();
+		} else if (e.key === "Enter" && (shadow.activeElement === viInput || shadow.activeElement === chiInput)) {
+			e.preventDefault();
+			saveBtn.click();
+		}
+	}
+	function closeModal() {
+		document.removeEventListener("keydown", onKeyDown, true);
+		if (host.parentNode) {
+			host.parentNode.removeChild(host);
+		}
+	}
+
+	closeX.addEventListener("click", closeModal);
+	cancelBtn.addEventListener("click", closeModal);
+	backdrop.addEventListener("click", function(e) {
+		if (e.target === backdrop) closeModal();
+	});
+
+	saveBtn.addEventListener("click", async function() {
+		var src = chiInput.value.trim();
+		var dst = viInput.value.trim();
+		if (!src || !dst) {
+			errBox.style.display = "block";
+			errBox.textContent = "Vui lòng nhập đầy đủ cả tiếng Trung và tiếng Việt.";
+			return;
+		}
+		saveBtn.disabled = true;
+		try {
+			await upsertNameInStorage(selectedScopeMode, src, dst);
+			closeModal();
+			retranslateAffectedByName(src);
+		} catch (err) {
+			saveBtn.disabled = false;
+			errBox.style.display = "block";
+			errBox.textContent = "Lưu thất bại: " + err.message;
+		}
+	});
+
+	document.body.appendChild(host);
+	document.addEventListener("keydown", onKeyDown, true);
+	viInput.focus();
+}
+
 var clickedEl;
 document.addEventListener("contextmenu", function(event){
     clickedEl = event.target;
@@ -1340,6 +2129,10 @@ chrome.runtime.onMessage.addListener(function(request, sender, sendResponse) {
 			}
 		}
 		sendResponse({chi: t,vi: v});
+	}
+	if(request && request.type == "openInlineAddName"){
+		openInlineAddNameModal(request.selectionText || "");
+		sendResponse({ok: true});
 	}
 	if(request && request.type == "translateImage"){
 		if(request.imageUrl){
@@ -1390,7 +2183,13 @@ chrome.storage.onChanged.addListener(function(changes, areaName) {
 	if (areaName === "local") {
 		if (changes.namedata) {
 			namedata = changes.namedata.newValue || "";
-			namedatacache = null;
+			activeNameRules = null;
+		}
+		if (changes.scopedNamedata) {
+			scopedNamedataMap = (changes.scopedNamedata.newValue && typeof changes.scopedNamedata.newValue === "object")
+				? changes.scopedNamedata.newValue
+				: {};
+			activeNameRules = null;
 		}
 		return;
 	}

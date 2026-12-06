@@ -39,7 +39,7 @@ function setSetting(id, value) {
 }
 
 function openNameManager() {
-	window.open("name_window.html", "extension_popup", "width=460,height=560,status=no,scrollbars=yes,resizable=yes");
+	window.open("name_window.html", "extension_popup", "width=540,height=640,status=no,scrollbars=yes,resizable=yes");
 }
 
 function openExcludeManager() {

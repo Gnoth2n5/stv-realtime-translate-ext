@@ -10,14 +10,34 @@
 	<div class="window-shell">
 		<div class="header">
 			<div>
-				<h1 class="header-title">Quản lý Name (Truyện)</h1>
-				<p class="header-sub">Định dạng mỗi dòng: TiếngTrung=TiếngViệt (chỉ áp dụng ở Profile Truyện)</p>
+				<h1 class="header-title">Quản lý Name (STV)</h1>
+				<p class="header-sub">Hỗ trợ Trung=Việt và $Trung=Việt • Áp dụng cho cả Truyện &amp; Văn bản thường</p>
 			</div>
 			<span class="badge badge-idle" id="name-count">0 mục</span>
 		</div>
 
+		<div class="tab-bar">
+			<button type="button" class="tab-btn active" id="tab-global">Name chung (Mọi trang)</button>
+			<button type="button" class="tab-btn" id="tab-scoped">Theo truyện / trang</button>
+		</div>
+
 		<div class="card" style="flex: 1;">
-			<textarea id="name" class="editor" placeholder="Ví dụ:&#10;叶凡=Diệp Phàm&#10;青云门=Thanh Vân Môn"></textarea>
+			<div class="scope-bar" id="scope-bar" style="display: none;">
+				<select id="scope-select"></select>
+				<button type="button" class="btn btn-danger-outline btn-sm" id="btn-delete-scope">Xóa mục này</button>
+			</div>
+
+			<input type="text" id="name-search" class="search-input" placeholder="Tìm nhanh theo chữ Trung hoặc tiếng Việt...">
+			<div id="search-results" class="search-results"></div>
+
+			<div class="toolbar-row">
+				<button type="button" class="btn btn-secondary btn-sm" id="btn-import-txt">Nhập .txt</button>
+				<button type="button" class="btn btn-secondary btn-sm" id="btn-export-txt">Xuất .txt</button>
+				<button type="button" class="btn btn-secondary btn-sm" id="btn-normalize">Chuẩn hóa &amp; Gộp trùng</button>
+				<input type="file" id="name-file-input" accept=".txt,text/plain" style="display: none;">
+			</div>
+
+			<textarea id="name" class="editor" style="min-height: 240px;" placeholder="Ví dụ:&#10;叶凡=Diệp Phàm&#10;$青云门=Thanh Vân Môn"></textarea>
 			<div class="btn-row">
 				<button type="button" class="btn btn-secondary" id="close">Đóng</button>
 				<button type="button" class="btn btn-primary" id="save">Lưu danh sách</button>
