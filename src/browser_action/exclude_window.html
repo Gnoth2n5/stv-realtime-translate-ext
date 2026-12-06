@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="vi">
+<head>
+	<meta charset="utf-8">
+	<title>Quản lý Ngoại Lệ</title>
+	<link rel="stylesheet" href="styles.css">
+	<script src="popup_exclude.js"></script>
+</head>
+<body>
+	<div class="window-shell">
+		<div class="header">
+			<div>
+				<h1 class="header-title">Quản lý Ngoại Lệ</h1>
+				<p class="header-sub">Mỗi dòng một tên miền (hostname) sẽ không tự động dịch</p>
+			</div>
+			<span class="badge badge-idle" id="exclude-count">0 trang</span>
+		</div>
+
+		<div class="card" style="flex: 1;">
+			<textarea id="excludes" class="editor" placeholder="Ví dụ:&#10;github.com&#10;google.com"></textarea>
+			<div class="btn-row">
+				<button type="button" class="btn btn-secondary" id="addCurrent">Thêm trang hiện tại</button>
+				<button type="button" class="btn btn-primary" id="save">Lưu ngoại lệ</button>
+			</div>
+			<div id="message" class="status-msg"></div>
+		</div>
+	</div>
+</body>
+</html>

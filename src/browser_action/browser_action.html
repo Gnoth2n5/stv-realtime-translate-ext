@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="vi">
+<head>
+	<meta charset="utf-8">
+	<title>STV Realtime Translator</title>
+	<link rel="stylesheet" href="styles.css">
+	<script src="popup.js"></script>
+</head>
+<body>
+	<div class="popup-shell">
+		<div class="header">
+			<div>
+				<h1 class="header-title">STV Dịch Tự Động</h1>
+				<p class="header-sub">Trung → Việt • Truyện &amp; Văn bản thường</p>
+			</div>
+			<label class="switch" title="Bật / Tắt tự động dịch">
+				<input type="checkbox" id="enable" checked>
+				<span class="slider"></span>
+			</label>
+		</div>
+
+		<div class="card" id="current-site-card">
+			<div class="site-row">
+				<span class="host-name" id="current-host">Đang kiểm tra tab...</span>
+				<span class="badge badge-idle" id="page-status-badge">--</span>
+			</div>
+
+			<div class="btn-row">
+				<button type="button" class="btn btn-primary" id="btn-translate-now">Dịch ngay</button>
+				<button type="button" class="btn btn-warning" id="btn-restore-original" disabled>Khôi phục gốc</button>
+			</div>
+
+			<div class="divider"></div>
+
+			<div class="field-row">
+				<div class="field-label">
+					<span>Profile trang này</span>
+					<small id="effective-profile-hint">Tự nhận diện theo loại trang</small>
+				</div>
+				<select id="site-profile">
+					<option value="auto">Tự động</option>
+					<option value="standard">Văn bản thường</option>
+					<option value="novel">Truyện (STV)</option>
+				</select>
+			</div>
+
+			<div class="field-row">
+				<div class="field-label">
+					<span>Ngoại lệ trang này</span>
+					<small>Không tự động dịch khi mở</small>
+				</div>
+				<button type="button" class="btn btn-secondary btn-sm" id="btn-toggle-exclude">Thêm ngoại lệ</button>
+			</div>
+		</div>
+
+		<div class="card">
+			<p class="card-title">Cấu hình chung</p>
+
+			<div class="field-row">
+				<div class="field-label">
+					<span>Profile mặc định</span>
+					<small>Áp dụng cho trang chưa ghim riêng</small>
+				</div>
+				<select id="defaultProfile">
+					<option value="auto">Tự động (Khuyên dùng)</option>
+					<option value="standard">Văn bản thường</option>
+					<option value="novel">Dịch Truyện (STV)</option>
+				</select>
+			</div>
+
+			<div class="field-row">
+				<div class="field-label">
+					<span>Server Dịch Truyện</span>
+					<small>Chỉ dùng cho Profile Truyện</small>
+				</div>
+				<select id="server">
+					<option value="comic.sangtacvietcdn.xyz/tsm.php?cdn=">sangtacvietcdn</option>
+					<option value="sangtacviet.com">sangtacviet.com</option>
+					<option value="sangtacviet.app">sangtacviet.app</option>
+				</select>
+			</div>
+
+			<div class="field-row">
+				<div class="field-label">
+					<span>Hiện nút nổi trên trang</span>
+					<small>Nút Dịch / Khôi phục gốc ở góc phải</small>
+				</div>
+				<label class="switch">
+					<input type="checkbox" id="showbtn">
+					<span class="slider"></span>
+				</label>
+			</div>
+
+			<div class="divider"></div>
+
+			<div class="field-row">
+				<div class="field-label">
+					<span>Bộ nhớ đệm dịch (Trung → Việt)</span>
+					<small id="cache-stats">Đang kiểm tra...</small>
+				</div>
+				<div style="display: flex; gap: 6px;">
+					<button type="button" class="btn btn-secondary btn-sm" id="btn-manage-cache">Xuất / Nhập</button>
+					<button type="button" class="btn btn-secondary btn-sm" id="btn-clear-cache">Xóa</button>
+				</div>
+			</div>
+		</div>
+
+		<details class="card">
+			<summary>Cài đặt nâng cao (Engine Truyện)</summary>
+			<div class="advanced-body">
+				<div class="field-row">
+					<div class="field-label">
+						<span>Tự động mở rộng chiều cao</span>
+						<small>Chống cắt chữ trong khung truyện</small>
+					</div>
+					<label class="switch">
+						<input type="checkbox" id="heightauto" checked>
+						<span class="slider"></span>
+					</label>
+				</div>
+
+				<div class="field-row">
+					<div class="field-label">
+						<span>Tự động mở rộng chiều ngang</span>
+					</div>
+					<label class="switch">
+						<input type="checkbox" id="widthauto">
+						<span class="slider"></span>
+					</label>
+				</div>
+
+				<div class="field-row">
+					<div class="field-label">
+						<span>Tự động giảm cỡ chữ khi tràn</span>
+					</div>
+					<label class="switch">
+						<input type="checkbox" id="scaleauto" checked>
+						<span class="slider"></span>
+					</label>
+				</div>
+
+				<div class="field-row">
+					<div class="field-label">
+						<span>Bắt buộc font Arial</span>
+					</div>
+					<label class="switch">
+						<input type="checkbox" id="strictarial">
+						<span class="slider"></span>
+					</label>
+				</div>
+
+				<div class="field-row">
+					<div class="field-label">
+						<span>Theo dõi nội dung tải động</span>
+						<small>Dịch nội dung mới (MutationObserver)</small>
+					</div>
+					<label class="switch">
+						<input type="checkbox" id="enablescript" checked>
+						<span class="slider"></span>
+					</label>
+				</div>
+
+				<div class="field-row">
+					<div class="field-label">
+						<span>Tự động dịch AJAX</span>
+					</div>
+					<label class="switch">
+						<input type="checkbox" id="enableajax">
+						<span class="slider"></span>
+					</label>
+				</div>
+
+				<div class="field-row">
+					<div class="field-label">
+						<span>Giãn cách kiểm tra DOM (ms)</span>
+					</div>
+					<input type="number" id="delaymutation" value="200" min="20">
+				</div>
+
+				<div class="field-row">
+					<div class="field-label">
+						<span>Giãn cách dịch (ms)</span>
+					</div>
+					<input type="number" id="delaytrans" value="120" min="30">
+				</div>
+			</div>
+		</details>
+
+		<div class="btn-row">
+			<button type="button" class="btn btn-secondary" id="openname">Quản lý Name</button>
+			<button type="button" class="btn btn-secondary" id="openexclude">Quản lý Ngoại lệ</button>
+		</div>
+	</div>
+</body>
+</html>

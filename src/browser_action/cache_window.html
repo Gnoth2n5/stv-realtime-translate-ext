@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="vi">
+<head>
+	<meta charset="utf-8">
+	<title>Quản lý Cache Dịch (Xuất / Nhập)</title>
+	<link rel="stylesheet" href="styles.css">
+	<script src="popup_cache.js"></script>
+</head>
+<body>
+	<div class="window-shell">
+		<div class="header">
+			<div>
+				<h1 class="header-title">Quản lý Cache Dịch (Trung → Việt)</h1>
+				<p class="header-sub">Xuất hoặc nhập file JSON để dùng chung trên nhiều máy</p>
+			</div>
+			<span class="badge badge-idle" id="cache-count">0 mục</span>
+		</div>
+
+		<div class="card">
+			<p class="card-title">Xuất &amp; Nhập từ File</p>
+			<div class="btn-row">
+				<button type="button" class="btn btn-primary" id="btn-export-file">Xuất ra file (.json)</button>
+				<button type="button" class="btn btn-secondary" id="btn-choose-file">Chọn file để Nhập</button>
+			</div>
+			<input type="file" id="cache-file-input" accept=".json,application/json" style="display: none;">
+
+			<div class="field-row">
+				<div class="field-label">
+					<span>Thay thế toàn bộ cache cũ khi nhập</span>
+					<small>Tắt = gộp thêm vào cache hiện tại</small>
+				</div>
+				<label class="switch">
+					<input type="checkbox" id="replace-existing">
+					<span class="slider"></span>
+				</label>
+			</div>
+		</div>
+
+		<div class="card" style="flex: 1;">
+			<p class="card-title">Hoặc dán trực tiếp nội dung JSON</p>
+			<textarea id="json-input" class="editor" style="min-height: 190px;" placeholder='Hỗ trợ định dạng export của extension hoặc {"中文": "Tiếng Việt"}'></textarea>
+			<div class="btn-row">
+				<button type="button" class="btn btn-danger-outline" id="btn-clear-all">Xóa toàn bộ cache</button>
+				<button type="button" class="btn btn-primary" id="btn-import-text">Nhập từ ô JSON</button>
+			</div>
+			<div id="message" class="status-msg"></div>
+		</div>
+	</div>
+</body>
+</html>
